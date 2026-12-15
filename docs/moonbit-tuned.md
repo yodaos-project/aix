@@ -1,5 +1,7 @@
 # MoonBit follow-up benchmark
 
+This report covers the first round of JPEG, script and ZIP improvements. The [updated benchmark](./moonbit-review.md) includes the compatibility fixes, Rust transfer control and multiple JS edits.
+
 The December 16, 2026 comparison uses three release builds in the same run. Lower numbers are better in the timing and size tables. Percentages compare the optimized build with each baseline. The previous MoonBit column uses the saved distributions from the [first optimization pass](./moonbit-optimized.md), measured again alongside the new build. The Rust baseline is the original Wasm SDK and CLI at `b76c8d988579b587a43dbeb77dd9937a827672c4`.
 
 The three target workloads all took less time than Rust Wasm in this run. JPEG optimization took **37.1% less time**, optimizing an archive with a single edited JS declaration took **15.4–17.6% less time**, and packing 500 repeated 4 KiB files in Node took **78.2% less time**. The Web and CLI npm packages grew by 3,966 and 3,998 bytes respectively from the previous MoonBit build.

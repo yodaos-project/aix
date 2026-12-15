@@ -22,4 +22,4 @@ npm exec --prefix packages/web -- playwright install chromium
 npm test --prefix packages/web
 ```
 
-See [the benchmark](../docs/moonbit-tuned.md) for measurements and compatibility details.
+See [the benchmark](../docs/moonbit-review.md) for measurements and compatibility details.

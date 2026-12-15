@@ -15,7 +15,7 @@ Concurrent requests reuse initialization and can retry failed loads.
 Self-host the complete distribution, including `pkg-reader/bindings.js`.
 The Node CLI keeps its reader in `dist/pkg/reader/`.
 
-See the [MoonBit optimization benchmark](./moonbit-tuned.md) for end-to-end
+See the [MoonBit optimization benchmark](./moonbit-review.md) for end-to-end
 sizes, cold loads, warm timings and compatibility changes.
 
 ## Build from source

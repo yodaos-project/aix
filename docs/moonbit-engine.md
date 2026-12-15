@@ -1,6 +1,6 @@
 # MoonBit engine benchmark
 
-This page records the first full migration. See the [optimized engine benchmark](./moonbit-tuned.md) for the current release build.
+This page records the first full migration. See the [optimized engine benchmark](./moonbit-review.md) for the current release build.
 
 The Web SDK archive shrank **71.8%** and the CLI archive shrank **61.2%**. A warm browser packed 500 files in **22.55 ms**, down from **89.03 ms**. The CLI took **19.79 ms**, up from **8.91 ms**. A fresh browser page also took longer to complete the first pack.
 
@@ -82,4 +82,4 @@ Compression streams and minified scripts can differ. Both archives are read thro
 
 The 2026-12-16 run used Apple M6, macOS arm64, Chrome 159.0.8154.59, Node 26.13.1, Rust 1.100.0 and MoonBit 1.0.0-rc2+ca74ebe6d. Each workload uses 11 samples in rotating order. Warm operations have three additional warm-up rounds. The first-pack case uses a fresh page per sample. The raw measurements are in `docs/benchmarks/moonbit-engine.json` and `docs/benchmarks/moonbit-engine-cli.json`.
 
-The original run saved its distributions under `target/moonbit-bench-final/`. The [current benchmark instructions](./moonbit-tuned.md#reproduction) explain how to use saved distributions as a baseline.
+The original run saved its distributions under `target/moonbit-bench-final/`. The [current benchmark instructions](./moonbit-review.md#reproduction) explain how to use saved distributions as a baseline.

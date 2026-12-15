@@ -1,6 +1,6 @@
 # MoonBit tooling performance
 
-This page records the first optimization pass. See the [follow-up benchmark](./moonbit-tuned.md) for the current implementation.
+This page records the first optimization pass. See the [follow-up benchmark](./moonbit-review.md) for the current implementation.
 
 The December 16, 2026 comparison uses three release builds in the same run. Lower numbers are better. Percentages compare the optimized build with each baseline. The [previous migration](./moonbit-engine.md) used MoonBit JS for compression and a Wasm GC ZIP writer. The Rust baseline is the original Wasm SDK and CLI at `b76c8d988579b587a43dbeb77dd9937a827672c4`.
 
@@ -88,4 +88,4 @@ The CLI benchmark compares the complete text archives and reports with the previ
 
 The test host used Apple M6, macOS arm64, Chrome 159.0.8154.59, Node v26.13.1, rustc 1.100.0 (0ef1bc386 2026-11-09) and MoonBit v1.0.0-rc2+ca74ebe6d (2026-12-04). The raw samples are in `docs/benchmarks/moonbit-optimized.json` and `docs/benchmarks/moonbit-optimized-cli.json` in the repository.
 
-This run saved its distributions under `target/moonbit-bench-optimized/`. The [current benchmark](./moonbit-tuned.md#reproduction) compares those distributions with the new build and the Rust baseline.
+This run saved its distributions under `target/moonbit-bench-optimized/`. The [current benchmark](./moonbit-review.md#reproduction) compares those distributions with the new build and the Rust baseline.
