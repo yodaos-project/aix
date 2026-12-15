@@ -32,24 +32,17 @@ async function fromFile(file: File) {
 
 ## WASM Loading
 
-By default, `AIX.From()` and all instance methods initialize a separate reader-only WASM.
-They do not load image codecs, script minification, or source/schema checking.
-The optional `AIX.From(data, limits, true)` check also loads the full tooling module.
-The first pack, optimize, or source-check call lazily loads the full module;
-concurrent tooling calls share initialization. Existing reader instances remain
-valid after tooling loads, and tooling-only calls do not fetch reader WASM.
+By default, `AIX.From()` loads the `aiui-aix` reader in `pkg-reader/`. Packing,
+optimization and source checks also load the MoonBit engine in `pkg/`. Both
+share the same reader instance. Deploy both directories with all adjacent
+JavaScript and Wasm files, including all generated chunks. Tooling uses
+linear-memory WebAssembly with SIMD. The async SDK loads TypeScript,
+schema, legacy encoding and media adapters on demand. Raw bindings, staged
+sessions and progress callbacks load all adapters before starting.
 
-The generated distribution includes `pkg-reader/` and `pkg/`; self-host both
-with their adjacent JS/WASM files. The existing raw `pkg/aix_web.js` exports
-remain complete and the npm CLI keeps its synchronous full Node.js bundle.
-Rust builds default to the `tooling` feature; `--no-default-features` produces
-reader exports without the packer dependency. `npm run build` builds both web
-artifacts; `npm run build:wasm:reader` builds only the reader artifact.
-
-Local measurements reduced reader WASM from 5,514,021 to 355,365 bytes. Mixed
-reader/tooling workflows load both binaries and retain two module memories.
-See the repository's `docs/wasm.md` for baseline samples, timing limits, the
-compatibility plan, and reproduction commands.
+The low-level asynchronous entry point in `pkg/aix_web.js` loads both modules.
+Synchronous web initialization requires `initSync({module, readerModule})`.
+The CLI initializes its local files synchronously.
 
 ## Archive Resource Limits
 
@@ -135,8 +128,8 @@ field qualifies, the checker reports `AIX050`. The app title does not count.
 `checkFromSource` takes paths relative to the application root. `checkFromFiles`
 uses `webkitRelativePath`, removing the selected directory's outer folder.
 Both apply nested `.aixignore` rules and exclude local `.aix` caches. The shared
-check adapter loads only when checking is first requested. It uses the WASM
-engine without a Node filesystem, Node polyfills, or dependency downloads.
+check adapter loads only when checking is first requested. It uses the MoonBit engine
+without a filesystem or runtime dependency downloads.
 The same API also works in a Web Worker.
 
 Both methods accept `CheckOptions` with an optional `onProgress` callback.
@@ -210,8 +203,11 @@ This is useful for verifying whether `app.json`, page schemas, and `getTools()` 
 
 ### Pack and Optimize
 
-The Web package includes the same in-memory packer and pure Rust resource
-optimizer used by the npm CLI:
+The Web SDK and CLI share the MoonBit packer and resource optimizer.
+Acorn supplies JS and TypeScript syntax and positions. MoonBit compacts
+the token stream. Rebuilds reuse up to 16 small import-free scripts and
+128 successful schema checks in memory. PNG filtering, JPEG transcoding,
+DEFLATE and CRC32 run in the MoonBit Wasm module.
 
 ```ts
 const packed = await AIX.pack(
@@ -447,7 +443,7 @@ underscore-prefixed targets; `current`/`blank` are input aliases only.
 
 ## Build
 
-To build the library for distribution:
+Install MoonBit, Node.js 22+, wasm-pack and Rust with the `wasm32-unknown-unknown` target. Run the following in `crates/aix-web`.
 
 ```bash
 npm run build

@@ -4,12 +4,12 @@ This document describes the versioning policy and release procedure for the AIX 
 
 ## Versioning Policy
 
-AIX uses Semantic Versioning. A release version is shared by the Rust workspace crates and the two published npm packages:
+AIX uses Semantic Versioning. A release version is shared by the Rust core, MoonBit modules and the two published npm packages:
 
-- Rust crates: `aiui-aix`, `aiui-aix-pack`, and `aiui-aix-web`
+- Rust crate `aiui-aix` and MoonBit modules `aix/engine`, `aix/pack` and `aix/web`
 - npm packages: `@yodaos-pkg/aix` and `@yodaos-pkg/aix-cli`
 
-For a release such as `0.10.1`, update all three `crates/*/Cargo.toml` package versions, internal path-dependency constraints, `Cargo.lock`, both npm `package.json` files, and both npm lockfiles. The `docs` package has an independent version and is not part of an AIX release.
+For a release such as `0.10.1`, update `crates/aix/Cargo.toml`, the three `moon.mod` files, `Cargo.lock`, both npm `package.json` files, and both npm lockfiles. The `docs` package has an independent version and is not part of an AIX release.
 
 Use patch releases for fixes, documentation-only changes, and backwards-compatible metadata additions; minor releases for backwards-compatible API or format features; and major releases for incompatible API, package, or manifest changes.
 
@@ -25,7 +25,7 @@ Do not reuse a published version. The release tag is `v<version>`, for example `
    cargo fmt --all -- --check
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test --workspace
-   cargo check -p aiui-aix-web --target wasm32-unknown-unknown
+   cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
    npm ci --prefix crates/aix-web
    npm run build --prefix crates/aix-web
    npm ci --prefix packages/cli
@@ -47,22 +47,18 @@ Do not reuse a published version. The release tag is `v<version>`, for example `
 
 Start the `Publish Crates` workflow from GitHub Actions with `workflow_dispatch`:
 
-1. Run `crate=all` with `dry_run=true`.
+1. Run `dry_run=true`.
 2. Inspect the package contents and resolve packaging errors.
-3. Run `crate=all` with `dry_run=false`.
+3. Run `dry_run=false`.
 
-The workflow publishes `aiui-aix`, `aiui-aix-pack`, and `aiui-aix-web` in dependency order. All three can also be published manually:
+Only `aiui-aix` is published to crates.io. The equivalent local commands are shown below.
 
 ```bash
 cargo publish -p aiui-aix --dry-run
-cargo publish -p aiui-aix-pack --dry-run
-cargo publish -p aiui-aix-web --dry-run
 cargo publish -p aiui-aix --token "$CARGO_REGISTRY_TOKEN"
-cargo publish -p aiui-aix-pack --token "$CARGO_REGISTRY_TOKEN"
-cargo publish -p aiui-aix-web --token "$CARGO_REGISTRY_TOKEN"
 ```
 
-Keep the crates.io token in a secure environment variable. Never commit it or print it in a workflow log. Allow index propagation between publishing a dependency and its dependents.
+Keep the crates.io token in a secure environment variable. Never commit it or print it in a workflow log.
 
 ## Publishing npm Packages
 
@@ -96,7 +92,7 @@ npm publish ./dist --access public --dry-run
 # npm publish ./dist --access public
 ```
 
-The build reads the version from `crates/aix-web/Cargo.toml` and writes it into the generated `dist/package.json`, so update the Rust crate version before building. Verify the generated package version before publishing.
+The build reads the version from `crates/aix/Cargo.toml` and writes it into the generated `dist/package.json`, so update the Rust crate version before building. Verify the generated package version before publishing.
 
 ## After Publishing
 

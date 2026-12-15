@@ -1,0 +1,66 @@
+{
+  "units": "nanoseconds per operation",
+  "source": "Criterion pack/text, median, 30 samples",
+  "native": {
+    "10x1024": {
+      "rust": {
+        "confidence_interval": {
+          "confidence_level": 0.95,
+          "lower_bound": 110861.9810330912,
+          "upper_bound": 111412.35587717369
+        },
+        "point_estimate": 111335.2168467126,
+        "standard_error": 155.181255532894
+      },
+      "moonbit": {
+        "confidence_interval": {
+          "confidence_level": 0.95,
+          "lower_bound": 88096.65413318024,
+          "upper_bound": 96715.34925373134
+        },
+        "point_estimate": 90726.70322001106,
+        "standard_error": 2654.891769759162
+      }
+    },
+    "100x1024": {
+      "rust": {
+        "confidence_interval": {
+          "confidence_level": 0.95,
+          "lower_bound": 967187.8400974026,
+          "upper_bound": 976394.4962651727
+        },
+        "point_estimate": 971441.2019704434,
+        "standard_error": 2845.977685762072
+      },
+      "moonbit": {
+        "confidence_interval": {
+          "confidence_level": 0.95,
+          "lower_bound": 746295.8553872055,
+          "upper_bound": 766053.25
+        },
+        "point_estimate": 764204.2397660819,
+        "standard_error": 5124.7459736642695
+      }
+    },
+    "500x4096": {
+      "rust": {
+        "confidence_interval": {
+          "confidence_level": 0.95,
+          "lower_bound": 7883885.166666666,
+          "upper_bound": 7911128.336134454
+        },
+        "point_estimate": 7887931.970899471,
+        "standard_error": 8522.089918412383
+      },
+      "moonbit": {
+        "confidence_interval": {
+          "confidence_level": 0.95,
+          "lower_bound": 6833510.758333333,
+          "upper_bound": 6860037.69047619
+        },
+        "point_estimate": 6843479.083333334,
+        "standard_error": 7535.975639476708
+      }
+    }
+  }
+}

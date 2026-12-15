@@ -61,7 +61,7 @@ The CLI also supports launching installed pages and widgets, device inspection, 
 | Surface | Package | Use it for |
 | --- | --- | --- |
 | Rust reader | [`aiui-aix`](crates/aix) | Read packages, inspect pages and tools, and verify signatures; supports `no_std + alloc`. |
-| Rust packer | [`aiui-aix-pack`](crates/aix-pack) | Build and optimize packages in memory. |
+| MoonBit packer | [`aix/engine`](crates/aix-pack) | Build and optimize packages in memory. |
 | Web / TypeScript | [`@yodaos-pkg/aix`](crates/aix-web) | Read, pack, and inspect `.aix` files through WASM. |
 | CLI | [`@yodaos-pkg/aix-cli`](packages/cli) | Check, preview, package, inspect, and install from a terminal. |
 
@@ -82,15 +82,19 @@ See the [Web API](docs/api.md) for setup and the full API. You can also use [Pla
 The implementation lives in `crates/aix`, `crates/aix-pack`, and `crates/aix-web`; the npm CLI lives in `packages/cli`, and the documentation site in `docs`.
 
 ```bash
-cargo test -p aiui-aix -p aiui-aix-pack
+cargo test -p aiui-aix
 cargo check -p aiui-aix --no-default-features
-cargo check -p aiui-aix-web --target wasm32-unknown-unknown
+cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
+npm ci --prefix crates/aix-web
+npm run build --prefix crates/aix-web
+npm ci --prefix packages/cli
+npm run build --prefix packages/cli
 ```
 
-The WASM check needs the `wasm32-unknown-unknown` target. See [RELEASING.md](RELEASING.md) for versioning and publishing.
+Install MoonBit, wasm-pack and Node.js 22+ before building the SDK or CLI. The WASM check needs the `wasm32-unknown-unknown` target. See [RELEASING.md](RELEASING.md) for versioning and publishing.
 
-Coverage commands enforce at least 98% line coverage. Rust combines native tests
-for all three crates with real WASM binding tests in Node.js; CLI coverage includes
+Coverage commands enforce at least 98% line coverage. Rust measures the native
+`aiui-aix` tests. CLI coverage includes
 all TypeScript sources, command subprocesses, and the check Worker.
 The CLI also enforces 98% with every line containing an unexecuted branch
 counted as uncovered, so Codecov's handling of partial lines cannot hide a
@@ -99,15 +103,11 @@ coverage regression behind a higher C8 line percentage.
 ```bash
 rustup toolchain install nightly-2026-01-15 --profile minimal --component llvm-tools-preview --target wasm32-unknown-unknown
 cargo install cargo-llvm-cov --version 0.8.7 --locked
-cargo install wasm-bindgen-cli --version 0.2.126 --locked
 bash scripts/coverage-rust.sh
 cd packages/cli && npm ci && npm run test:coverage
 ```
 
-Rust coverage requires Node.js 20+ and a `clang` with a WebAssembly backend on
-`PATH` (on macOS, prepend Homebrew LLVM's `bin` directory). The coverage-only
-nightly and `minicov` versions are pinned to LLVM 21's profile format. HTML, LCOV,
-and JSON reports are written to `coverage/rust` and `packages/cli/coverage`.
+HTML, LCOV, and JSON reports are written to `coverage/rust` and `packages/cli/coverage`.
 
 ## License
 

@@ -185,12 +185,13 @@ aix runtime select
 ## 開発
 
 ```bash
-npm install
+npm ci --prefix ../../crates/aix-web
+npm ci
 npm run build
 node dist/cli.js --help
 ```
 
-ビルドは Rust エンジンを Node.js WASM にコンパイルし、TypeScript CLI をバンドルします。パッケージ化、最適化、読み取りのロジックは Web サーフェスと共有されます。
+CLI と Web SDK は MoonBit のエンジンと `aiui-aix` のリーダーを共有します。
 
 ## ライセンス
 

@@ -6,10 +6,10 @@
 
 AIX 使用语义化版本。一次发布使用同一个版本号，覆盖 Rust workspace crate 和两个 npm 包：
 
-- Rust crate：`aiui-aix`、`aiui-aix-pack`、`aiui-aix-web`
+- Rust crate `aiui-aix` 和 MoonBit 模块 `aix/engine`、`aix/pack`、`aix/web`
 - npm 包：`@yodaos-pkg/aix`、`@yodaos-pkg/aix-cli`
 
-例如发布 `0.10.1` 时，需要同步修改三个 `crates/*/Cargo.toml` 的 package 版本、内部 path dependency 版本约束、`Cargo.lock`、两个 npm `package.json` 以及两个 npm lockfile。`docs` 是独立的文档站点包，不参与 AIX 版本发布。
+例如发布 `0.10.1` 时，需要同步修改`crates/aix/Cargo.toml`、三个 `moon.mod` 文件、`Cargo.lock`、两个 npm `package.json` 以及两个 npm lockfile。`docs` 是独立的文档站点包，不参与 AIX 版本发布。
 
 版本类型按以下规则选择：patch 用于修复、文档更新和向后兼容的元数据扩展；minor 用于向后兼容的 API 或格式能力；major 用于不兼容的 API、包格式或 manifest 变化。
 
@@ -25,7 +25,7 @@ AIX 使用语义化版本。一次发布使用同一个版本号，覆盖 Rust w
    cargo fmt --all -- --check
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test --workspace
-   cargo check -p aiui-aix-web --target wasm32-unknown-unknown
+   cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
    npm ci --prefix crates/aix-web
    npm run build --prefix crates/aix-web
    npm ci --prefix packages/cli
@@ -47,22 +47,18 @@ AIX 使用语义化版本。一次发布使用同一个版本号，覆盖 Rust w
 
 通过 GitHub Actions 的 `Publish Crates` workflow 手动触发发布：
 
-1. 使用 `crate=all`、`dry_run=true` 运行一次。
+1. 使用 `dry_run=true` 运行一次。
 2. 检查打包内容并解决所有打包错误。
-3. 使用 `crate=all`、`dry_run=false` 再运行一次。
+3. 使用 `dry_run=false` 再运行一次。
 
-该 workflow 按依赖顺序发布 `aiui-aix`、`aiui-aix-pack` 和 `aiui-aix-web`。也可以手动发布：
+该 workflow 只发布 `aiui-aix`。手动发布命令如下。
 
 ```bash
 cargo publish -p aiui-aix --dry-run
-cargo publish -p aiui-aix-pack --dry-run
-cargo publish -p aiui-aix-web --dry-run
 cargo publish -p aiui-aix --token "$CARGO_REGISTRY_TOKEN"
-cargo publish -p aiui-aix-pack --token "$CARGO_REGISTRY_TOKEN"
-cargo publish -p aiui-aix-web --token "$CARGO_REGISTRY_TOKEN"
 ```
 
-Token 必须通过安全的环境变量提供，不能提交到仓库或输出到 workflow 日志。发布依赖 crate 后，应等待 crates.io 索引传播，再发布依赖它的 crate。
+Token 必须通过安全的环境变量提供，不能提交到仓库或输出到 workflow 日志。
 
 ## 发布 npm 包
 
@@ -96,7 +92,7 @@ npm publish ./dist --access public --dry-run
 # npm publish ./dist --access public
 ```
 
-构建脚本会从 `crates/aix-web/Cargo.toml` 读取版本，并写入生成的 `dist/package.json`，所以必须先更新 Rust crate 版本再构建。发布前要检查生成包中的版本号。
+构建脚本会从 `crates/aix/Cargo.toml` 读取版本，并写入生成的 `dist/package.json`，所以必须先更新 Rust crate 版本再构建。发布前要检查生成包中的版本号。
 
 ## 发布后
 

@@ -1,64 +1,38 @@
 # Reader and tooling WASM loading
 
-The Web SDK loads an independent reader WASM for default `AIX.From()` calls and instance
-methods. Reading archive entries, resolving page metadata/tools/Widgets, and
-checking engine compatibility do not load the packer, image codecs, Oxc
-parser/minifier, or JSON Schema validator.
+The Web SDK loads `pkg-reader/` for `AIX.From()` and reader methods. The
+`aiui-aix` package supplies reading, metadata, XML parsing and crypto. The
+build creates a temporary copy with wasm-bindgen exports under `target/`.
+Ink keeps its original crate and feature set.
 
-The first `pack`, `packFromSource`, `packFromFiles`, `optimize`,
-`checkFromSource`, or `checkFromFiles` call lazily initializes the full module.
-Opting into source checks with `AIX.From(data, limits, true)` also loads this module
-before returning the reader; the default `false` keeps the reader-only path.
-Concurrent tooling calls share initialization. Reader instances keep their own
-module memory and remain usable after tooling initializes. Tooling-only callers
-do not fetch the reader WASM.
+Packing, optimization and checking also load `pkg/`. This includes the
+MoonBit JS engine, Acorn and one MoonBit linear-memory Wasm module with
+SIMD for compression, image codecs and ZIP records. Deploy all generated
+JS chunks alongside the Wasm module. The SDK loads TypeScript, media,
+legacy encoding and schema modules when needed. The raw entry point,
+progress callbacks and staged sessions load all adapters up front.
+Concurrent requests reuse initialization and can retry failed loads.
+Self-host the complete distribution, including `pkg-reader/bindings.js`.
+The Node CLI keeps its reader in `dist/pkg/reader/`.
 
-## Compatibility and build choices
+See the [MoonBit optimization benchmark](./moonbit-tuned.md) for end-to-end
+sizes, cold loads, warm timings and compatibility changes.
 
-Existing one- and two-argument `AIX.From` calls remain compatible. Builds contain
-two web-target artifacts:
+## Build from source
 
-| Artifact | Contents | Loading |
-| --- | --- | --- |
-| `dist/pkg-reader/aix_web.js` and adjacent `.wasm` | Reader exports only | SDK `AIX.From()` |
-| `dist/pkg/aix_web.js` and adjacent `.wasm` | Existing reader and tooling exports | Lazy SDK tooling; existing direct WASM consumers |
-
-The npm CLI continues to use its synchronous Node.js WASM wrapper with the full
-export surface. It does not need dynamic loading or the additional reader file.
-Self-hosted Web SDK distributions must include both web artifact directories;
-their JS wrappers resolve the adjacent WASM files relative to their own URLs.
-Deploy the generated distribution as a unit so an updated SDK can find the new
-reader artifact. Build from source with `npm run build` in `crates/aix-web`.
-
-`aiui-aix-web` now has a default-enabled `tooling` Cargo feature. Turning it off
-removes the `aiui-aix-pack` dependency rather than merely hiding its JS entry
-points:
+Install MoonBit, wasm-pack and Node.js 22+ before running the build.
 
 ```bash
-cargo check -p aiui-aix-web --no-default-features --target wasm32-unknown-unknown
-cargo tree -p aiui-aix-web --no-default-features --target wasm32-unknown-unknown -e normal
+rustup target add wasm32-unknown-unknown
+cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
+npm ci --prefix crates/aix-web
+npm run build --prefix crates/aix-web
 ```
 
-For direct reader-only WASM builds:
+## Historical Rust reader split
 
-```bash
-cd crates/aix-web
-npm run build:wasm:reader
-```
+The following measurements describe the earlier Rust implementation.
 
-Default Cargo builds and the original `build:wasm` script retain all exports.
-The archive format, manifest/signature verification, metadata semantics, and
-core crate's `no_std` support are unchanged.
-
-Feature-gating one crate avoids introducing another published Rust/npm package.
-The compatibility artifact retains reader exports so direct consumers can keep
-their paths. The tradeoff is that a workflow using both reading and tooling
-downloads two binaries and maintains two WASM memories. The full compatibility
-module still contains reader code; this change does not claim a smaller total
-download or lower peak memory for mixed workflows. A third tooling-only artifact
-would add another build and compatibility surface and was not selected.
-
-## Measurements
 
 Measured on 2026-10-25 on an Apple M2, macOS arm64, Node 25.6.1 and Chrome
 156.0.8078.47. The monolithic baseline was built from `a838f8459ee3fc38ad6f08841afb79681bd98bd1`
@@ -114,3 +88,7 @@ tooling requests while exercising the reader, and tests a failed tooling WASM
 load followed by concurrent check/pack retry. It then verifies that the original
 reader still returns the native metadata contract. Existing browser, Web Worker,
 CLI, raw-WASM, resource-limit, and metadata parity tests retain their coverage.
+
+## Previous experiments
+
+The [linked MoonBit writer](./moonbit-linked.md) used a single tooling Wasm for browser, Worker and CLI packaging. The [first experiment](./moonbit.md) and the [two-module comparison](./moonbit-wasm.md) document the earlier designs.

@@ -236,12 +236,13 @@ aix runtime select
 ## 开发
 
 ```bash
-npm install
+npm ci --prefix ../../crates/aix-web
+npm ci
 npm run build
 node dist/cli.js --help
 ```
 
-构建会将 Rust 引擎编译为 Node.js WASM，再打包 TypeScript CLI。打包、优化和读取逻辑与 Rust/Web 表面共享。
+CLI 和 Web SDK 共享 MoonBit 工具链与 `aiui-aix` 读取器。构建前请安装 MoonBit、wasm-pack 和 Rust 的 `wasm32-unknown-unknown` 目标。
 
 ## 许可证
 
