@@ -62,7 +62,21 @@ test('excludes local cache directories in every host', {
 });
 test('validates JSON syntax', {
   'broken.json': '{invalid',
-}, hasCode('AIX001'));
+}, ({diagnostics}) => {
+  assert.equal(diagnostics.length, 1);
+  const {code, path, line, column, message} = diagnostics[0];
+  assert.deepEqual([code, path, line, column], ['AIX001', 'broken.json', 1, 2]);
+  assert.match(message, /in JSON at position 1$/);
+});
+test('reports malformed inline JSON at its position in the Ink file', {
+  'app.json': '{"pages":["home"]}',
+  'home.ink': '<page><view/></page>\n<script def>{\n  invalid\n}</script>',
+}, ({diagnostics}) => {
+  assert.equal(diagnostics.length, 1);
+  const {code, path, line, column, message} = diagnostics[0];
+  assert.deepEqual([code, path, line, column], ['AIX014', 'home.ink', 3, 3]);
+  assert.match(message, /in JSON at position 4$/);
+});
 test('checks Page entry structure', {
   'app.json': '{"pages":["missing"]}',
 }, hasCode('AIX016'));

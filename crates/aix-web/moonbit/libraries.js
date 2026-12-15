@@ -46,9 +46,12 @@ export const libraries = {
     try {
       JSON.parse(text);
     } catch (error) {
+      // Newer V8 versions append a location relative to this JSON fragment.
+      // The checker reports line and column relative to the full source file.
+      const message = error.message.replace(/ \(line \d+ column \d+\)$/, '');
       return {
-        message: error.message,
-        offset: Number(/position (\d+)/.exec(error.message)?.[1] || 0),
+        message,
+        offset: Number(/position (\d+)/.exec(message)?.[1] || 0),
       };
     }
   },
