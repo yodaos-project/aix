@@ -3,7 +3,6 @@ import { readRuntimeSelection } from "./runtime-selection";
 const RUNTIME_PACKAGE = "@yodaos-pkg/ink";
 const RUNTIME_PACKAGE_ENCODED = "@yodaos-pkg%2Fink";
 const ENV_NPM_REGISTRY = "AIX_NPM_REGISTRY";
-const JSPM_PACKAGE_ENTRY_BASE_URL = "https://ga.jspm.io/npm:@yodaos-pkg/ink";
 
 type RuntimeRegistryProvider = "npm" | "npmmirror";
 
@@ -57,7 +56,8 @@ export async function listPublishedRuntimeVersions(): Promise<string[]> {
 }
 
 export function buildPreviewInkModuleUrl(version: string): string {
-  return `${JSPM_PACKAGE_ENTRY_BASE_URL}@${version}/index.js`;
+  // Ink resolves the audio worklet and its WASM relative to the original npm entry.
+  return `https://cdn.jsdelivr.net/npm/${RUNTIME_PACKAGE}@${version}/index.js`;
 }
 
 export function buildPreviewInkImportMap(version: string): {

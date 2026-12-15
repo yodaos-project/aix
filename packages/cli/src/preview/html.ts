@@ -529,6 +529,7 @@ export function renderPreviewHtml(config: PreviewHtmlConfig): string {
         view.openBundle({
           appId: state.appId,
           files: bundleFiles(state.files),
+          hostOptions: { initialTarget: "_" + activeTarget },
         });
         currentCanvas.focus();
         setStatus(
