@@ -13,8 +13,8 @@ const samples = Number(process.env.AIX_BENCH_SAMPLES || 7);
 const output = process.argv[2];
 const sources = [
   { path: 'app.json', data: JSON.stringify({ pages: ['home', 'details'], widgets: [{ path: 'card', family: '1x1' }] }) },
-  { path: 'home.ink', data: '<script def>{"schema":{"data":{"type":"object","properties":{}}}}</script><page><view>Hello</view></page>' },
-  { path: 'details.ink', data: '<script def>{"schema":{"data":{"type":"object","properties":{"count":{"type":"integer"}},"required":["count"]}}}</script><page><view style="width:320px;height:96px">{{count}}</view></page>' },
+  { path: 'home.ink', data: '<script def>{"description":"Home","schema":{"data":{"type":"object","properties":{}}}}</script><page><view>Hello</view></page>' },
+  { path: 'details.ink', data: '<script def>{"description":"Details","schema":{"data":{"type":"object","properties":{"count":{"type":"integer"}},"required":["count"]}}}</script><page><view style="width:320px;height:96px">{{count}}</view></page>' },
   { path: 'card.ink', data: '<script def>{"widget":{"family":"1x1"}}</script><widget><view>Clock</view></widget>' },
   { path: 'utils.js', data: Array.from({ length: 100 }, (_, i) => `export function add${i}(value) { return value + ${i}; }`).join('\n') },
   { path: 'assets/data.bin', data: 'x'.repeat(16384) },

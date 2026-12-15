@@ -67,6 +67,11 @@ aix check ./my-agent
 aix check ./my-agent --format json
 ```
 
+Each page listed in `app.json` must set `description` or `navigationBarTitleText`
+to a string containing at least one non-whitespace character. Set it in the
+page’s `<script def>` block or, for multi-file pages, its `.json` file. If neither
+field qualifies, the checker reports `AIX050`. The app title does not count.
+
 Text mode reports scanning, checker loading, source/schema validation, and
 diagnostic collection on stderr. A terminal displays an animated
 spinner; checking runs in a Worker to keep it responsive. `--format json`

@@ -127,6 +127,11 @@ and cycles, JS/TS syntax, statically recognizable permissions, and Page JSON Sch
 `line`, `column`, and `message`. Source errors are returned in the report;
 invalid input paths or collection failures reject the promise.
 
+Each page listed in `app.json` must set `description` or `navigationBarTitleText`
+to a string containing at least one non-whitespace character. Set it in the
+page’s `<script def>` block or, for multi-file pages, its `.json` file. If neither
+field qualifies, the checker reports `AIX050`. The app title does not count.
+
 `checkFromSource` takes paths relative to the application root. `checkFromFiles`
 uses `webkitRelativePath`, removing the selected directory's outer folder.
 Both apply nested `.aixignore` rules and exclude local `.aix` caches. The shared

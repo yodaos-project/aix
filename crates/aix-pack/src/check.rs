@@ -450,7 +450,7 @@ fn check_files_with_coverage(files: &[InputFile]) -> (CheckReport, CheckCoverage
     }
     for (path, content) in &texts {
         if path.ends_with(".ink") && !declared.contains(path.trim_end_matches(".ink")) {
-            if let Some(def) = definition_if_present(path, &texts, &mut report) {
+            if let Some((def, _)) = definition(path, content, InkEntry::Component, &mut report) {
                 if def.get("component").and_then(Value::as_bool) == Some(true) {
                     let template_blocks = blocks(content, "template");
                     if template_blocks.len() != 1 {
@@ -761,16 +761,39 @@ fn check_markup(path: &str, full: &str, body: &str, offset: usize, report: &mut 
         );
     }
 }
+
+enum InkEntry {
+    Page,
+    Widget,
+    Component,
+}
+
 fn definition(
     path: &str,
-    texts: &BTreeMap<&str, String>,
+    content: &str,
+    entry: InkEntry,
     report: &mut CheckReport,
-) -> Option<Value> {
-    let content = texts.get(path)?;
+) -> Option<(Value, usize)> {
     let defs: Vec<_> = blocks(content, "script")
         .into_iter()
         .filter(|b| b.attributes.contains_key("def"))
         .collect();
+    if defs.is_empty() {
+        match entry {
+            InkEntry::Component => return None,
+            InkEntry::Page => {
+                report.error(
+                    "AIX050",
+                    path,
+                    content,
+                    0,
+                    "Add a <script def> block with a non-empty string for description or navigationBarTitleText",
+                );
+                return None;
+            }
+            InkEntry::Widget => {}
+        }
+    }
     if defs.len() != 1 {
         report.error(
             "AIX013",
@@ -782,7 +805,7 @@ fn definition(
         return None;
     }
     match serde_json::from_str(defs[0].body) {
-        Ok(value) => Some(value),
+        Ok(value) => Some((value, defs[0].body_span.start)),
         Err(error) => {
             report.error(
                 "AIX014",
@@ -796,21 +819,7 @@ fn definition(
         }
     }
 }
-fn definition_if_present(
-    path: &str,
-    texts: &BTreeMap<&str, String>,
-    report: &mut CheckReport,
-) -> Option<Value> {
-    let content = texts.get(path)?;
-    if blocks(content, "script")
-        .iter()
-        .any(|b| b.attributes.contains_key("def"))
-    {
-        definition(path, texts, report)
-    } else {
-        None
-    }
-}
+
 fn check_page(
     path: &str,
     entries: &BTreeMap<&str, &[u8]>,
@@ -846,7 +855,7 @@ fn check_page(
                 "Page cannot contain a <widget> block",
             );
         }
-        if let Some(def) = definition_if_present(&ink, texts, report) {
+        if let Some((def, base)) = definition(&ink, content, InkEntry::Page, report) {
             if !def.is_object() {
                 report.error(
                     "AIX030",
@@ -855,9 +864,11 @@ fn check_page(
                     0,
                     "Page <script def> must be an object",
                 );
+                return;
             }
+            check_page_description(&def, &ink, content, base, report);
             check_page_target(&def, &ink, content, report);
-            check_page_schema(&def, &ink, content, report, schemas);
+            check_page_schema(&def, &ink, content, base, report, schemas);
             check_components(
                 def.get("usingComponents"),
                 &ink,
@@ -890,9 +901,11 @@ fn check_page(
                     0,
                     "Page config must be an object",
                 );
+                return;
             }
+            check_page_description(def, &config, content, 0, report);
             check_page_target(def, &config, content, report);
-            check_page_schema(def, &config, content, report, schemas);
+            check_page_schema(def, &config, content, 0, report, schemas);
             check_components(
                 def.get("usingComponents"),
                 &config,
@@ -905,6 +918,35 @@ fn check_page(
         }
     }
 }
+
+fn check_page_description(
+    def: &Value,
+    path: &str,
+    content: &str,
+    base: usize,
+    report: &mut CheckReport,
+) {
+    let fields = ["description", "navigationBarTitleText"];
+    if fields.iter().any(|field| {
+        def.get(field)
+            .and_then(Value::as_str)
+            .is_some_and(|text| !text.trim().is_empty())
+    }) {
+        return;
+    }
+    let offset = fields
+        .iter()
+        .find_map(|field| object_field(content, base, field))
+        .map_or_else(|| skip_space(content, base), |(key, _, _)| key);
+    report.error(
+        "AIX050",
+        path,
+        content,
+        offset,
+        "Page must define description or navigationBarTitleText as a non-empty string",
+    );
+}
+
 fn check_page_target(def: &Value, path: &str, content: &str, report: &mut CheckReport) {
     if let Some(target) = def.get("target").filter(|value| !value.is_null()) {
         if !target.is_string() || aix::ToolTarget::deserialize(target).is_err() {
@@ -923,6 +965,7 @@ fn check_page_schema(
     def: &Value,
     path: &str,
     content: &str,
+    base: usize,
     report: &mut CheckReport,
     schemas: &mut usize,
 ) {
@@ -941,14 +984,6 @@ fn check_page_schema(
         return;
     };
     *schemas += 1;
-    let base = if path.ends_with(".ink") {
-        blocks(content, "script")
-            .into_iter()
-            .find(|block| block.attributes.contains_key("def"))
-            .map_or(0, |block| block.body_span.start)
-    } else {
-        0
-    };
     // Validate against the selected draft's meta-schema before compiling. In
     // addition to keyword types, compilation catches invalid patterns and refs.
     let result = match jsonschema::meta::try_validate(data) {
@@ -1123,7 +1158,7 @@ fn check_widget(
     for block in &widget_blocks {
         check_markup(&ink, content, block.body, block.body_span.start, report);
     }
-    if let Some(def) = definition(&ink, texts, report) {
+    if let Some((def, _)) = definition(&ink, content, InkEntry::Widget, report) {
         if def.pointer("/widget/family").and_then(Value::as_str) != Some(family) {
             report.error(
                 "AIX019",
@@ -1240,7 +1275,9 @@ fn check_components(
                     report,
                 );
             }
-            if let Some(def) = definition_if_present(&entry, texts, report) {
+            if let Some((def, _)) =
+                definition(&entry, component_content, InkEntry::Component, report)
+            {
                 if def
                     .get("component")
                     .is_some_and(|value| value.as_bool() != Some(true))
@@ -1570,8 +1607,14 @@ mod tests {
             );
             let report = check_source(vec![
                 InputFile::new("app.json", app.as_bytes()),
-                InputFile::new("home.ink", b"<page><view /></page>"),
-                InputFile::new("detail.ink", b"<page><view /></page>"),
+                InputFile::new(
+                    "home.ink",
+                    br#"<script def>{"description":"Home"}</script><page><view /></page>"#,
+                ),
+                InputFile::new(
+                    "detail.ink",
+                    br#"<script def>{"description":"Detail"}</script><page><view /></page>"#,
+                ),
             ])
             .unwrap();
             if valid {
@@ -1597,6 +1640,95 @@ mod tests {
     }
 
     #[test]
+    fn requires_a_non_blank_description_or_title_in_each_page_config() {
+        for (config, valid) in [
+            (r#"{"description":"Show weather"}"#, true),
+            (r#"{"navigationBarTitleText":" 天气 "}"#, true),
+            (
+                r#"{"description":null,"navigationBarTitleText":"Home"}"#,
+                true,
+            ),
+            (
+                r#"{"description":"","navigationBarTitleText":"Home"}"#,
+                true,
+            ),
+            (
+                r#"{"description":"Home","navigationBarTitleText":"  "}"#,
+                true,
+            ),
+            (
+                r#"{"description":"Show weather","navigationBarTitleText":"Weather"}"#,
+                true,
+            ),
+            (r#"{}"#, false),
+            (
+                r#"{"title":"Home","schema":{"data":{"description":"Input"}}}"#,
+                false,
+            ),
+            (r#"{"description":null}"#, false),
+            (r#"{"navigationBarTitleText":""}"#, false),
+            (r#"{"description":"","navigationBarTitleText":null}"#, false),
+            (
+                r#"{"description":" \t\n","navigationBarTitleText":"　"}"#,
+                false,
+            ),
+            (r#"{"description":42,"navigationBarTitleText":true}"#, false),
+            (r#"{"description":[],"navigationBarTitleText":{}}"#, false),
+        ] {
+            let ink = format!("<script def>{config}</script><page><view /></page>");
+            let report = check(
+                r#"{"pages":["card","home"],"window":{"navigationBarTitleText":"App"}}"#,
+                &[
+                    ("card.ink", &ink),
+                    ("home.json", config),
+                    ("home.wxml", "<view />"),
+                ],
+            );
+            let expected = if valid { 0 } else { 2 };
+            assert_eq!(
+                report.diagnostics.len(),
+                expected,
+                "{config}: {:?}",
+                report.diagnostics
+            );
+            for (diagnostic, path) in report.diagnostics.iter().zip(["card.ink", "home.json"]) {
+                assert_eq!(diagnostic.path, path);
+                assert_eq!(diagnostic.code, "AIX050");
+                assert_eq!(diagnostic.severity, Severity::Error);
+                assert!(diagnostic.message.contains("description"));
+                assert!(diagnostic.message.contains("navigationBarTitleText"));
+            }
+        }
+    }
+
+    #[test]
+    fn locates_missing_page_text_in_the_selected_config() {
+        let report = check(
+            r#"{"pages":["card","detail","home"]}"#,
+            &[
+                ("card.ink", "<page><view /></page>"),
+                ("card.json", r#"{"description":"Ignored when Ink exists"}"#),
+                ("detail.ink", "<script setup>const key = \"description\";</script>\n<script def>\n{\n  \"description\": \"\"\n}\n</script><page><view /></page>"),
+                ("home.json", "{\n  \"navigationBarTitleText\": null\n}"),
+                ("home.wxml", "<view />"),
+            ],
+        );
+        let locations: Vec<_> = report
+            .diagnostics
+            .iter()
+            .map(|d| (d.code, d.path.as_str(), d.line, d.column))
+            .collect();
+        assert_eq!(
+            locations,
+            [
+                ("AIX050", "card.ink", 1, 1),
+                ("AIX050", "detail.ink", 4, 3),
+                ("AIX050", "home.json", 2, 3),
+            ]
+        );
+    }
+
+    #[test]
     fn checks_targets_in_traditional_pages_and_ink_definitions() {
         for (target, valid) in [
             (r#""_blank""#, true),
@@ -1609,7 +1741,7 @@ mod tests {
             ("false", false),
             (r#"{"_blank":null}"#, false),
         ] {
-            let config = format!("{{\n  \"target\": {target}\n}}");
+            let config = format!("{{\n  \"target\": {target},\n  \"description\": \"Page\"\n}}");
             let ink = format!("<script def>\n{config}\n</script><page><view /></page>");
             let report = check_source(vec![
                 InputFile::new("app.json", br#"{"pages":["card","detail"]}"#),
@@ -1655,7 +1787,7 @@ mod tests {
             ),
             (
                 "home",
-                "<script def>{\"schema\":false}</script><page><view</page>",
+                r#"<script def>{"description":"Home","schema":false}</script><page><view</page>"#,
                 vec!["AIX031", "AIX036"],
             ),
             (
@@ -1698,7 +1830,7 @@ mod tests {
         // Legacy markup must be decoded and validated, just like an Ink body.
         let prepared = prepare_check_source(vec![
             InputFile::new("app.json", br#"{"pages":["home"]}"#),
-            InputFile::new("home.json", b"{}"),
+            InputFile::new("home.json", br#"{"description":"Home"}"#),
             InputFile::new("home.wxml", b"<view />"),
         ])
         .unwrap();
@@ -1898,7 +2030,7 @@ mod tests {
 
     #[test]
     fn shared_sfc_attributes_keep_script_diagnostics_at_original_positions() {
-        let content = "<!-- 😀 > <script def>{invalid}</script> -->\n<page><view /></page>\n<script setup data-note=\"example def text >\" lang = 'ts'>\nconst value: number = ;\n</script>";
+        let content = "<!-- 😀 > <script def>{invalid}</script> -->\n<script def>{\"description\":\"Home\"}</script><page><view /></page>\n<script setup data-note=\"example def text >\" lang = 'ts'>\nconst value: number = ;\n</script>";
         let report = check(
             r#"{"pages":["pages/home"]}"#,
             &[("pages/home.ink", content)],
@@ -1994,7 +2126,7 @@ mod tests {
             r#"{"pages":["pages/home/index"],"permissions":["GEOLOCATION"]}"#,
             &[(
                 "pages/home/index.ink",
-                "<script setup lang=\"ts\">const count: number = 1; // navigator.mediaDevices.getUserMedia({audio:true})\nnavigator.geolocation.getCurrentPosition(() => count);</script><page><view /></page>",
+                "<script def>{\"description\":\"Home\"}</script><script setup lang=\"ts\">const count: number = 1; // navigator.mediaDevices.getUserMedia({audio:true})\nnavigator.geolocation.getCurrentPosition(() => count);</script><page><view /></page>",
             )],
         );
         assert!(!report.has_errors(), "{:?}", report.diagnostics);
@@ -2005,7 +2137,7 @@ mod tests {
         let report = check(
             r#"{"pages":["pages/v1.2/home"]}"#,
             &[
-                ("pages/v1.2/home.json", "{}"),
+                ("pages/v1.2/home.json", r#"{"description":"Home"}"#),
                 ("pages/v1.2/home.wxml", "<view />"),
             ],
         );
@@ -2083,7 +2215,7 @@ mod tests {
         let report = check(
             r#"{"pages":["pages/home"],"usingComponents":{"slot-card":"components/slot"}}"#,
             &[
-                ("pages/home.ink", "<script setup>const sample = '<page><view /></page>'; // <widget>\nexport default {};</script><page><view /></page>"),
+                ("pages/home.ink", "<script def>{\"description\":\"Home\"}</script><script setup>const sample = '<page><view /></page>'; // <widget>\nexport default {};</script><page><view /></page>"),
                 ("components/slot.ink", "<!-- <template> --><template><view title=\"<template>\"><template slot=\"body\"><text /></template></view></template>"),
             ],
         );
@@ -2140,7 +2272,7 @@ mod tests {
 
     #[test]
     fn validates_nested_page_json_schema_and_source_location() {
-        let content = "<script setup>const example = {schema: 1};</script>\n<script def>\n{\n  \"schema\": {\"data\": {\n    \"type\": \"object\",\n    \"properties\": {\"你好/a~b\": {\"type\": \"invalid\"}}\n  }}\n}\n</script><page><view /></page>";
+        let content = "<script setup>const example = {schema: 1};</script>\n<script def>\n{\"description\":\"Home\",\n  \"schema\": {\"data\": {\n    \"type\": \"object\",\n    \"properties\": {\"你好/a~b\": {\"type\": \"invalid\"}}\n  }}\n}\n</script><page><view /></page>";
         let report = check(
             r#"{"pages":["pages/home"]}"#,
             &[("pages/home.ink", content)],
@@ -2168,7 +2300,7 @@ mod tests {
             "false",
             "null",
         ] {
-            let content = format!("{{\"schema\":{{\"data\":{schema}}}}}");
+            let content = format!(r#"{{"description":"Home","schema":{{"data":{schema}}}}}"#);
             let report = check(
                 r#"{"pages":["pages/home"]}"#,
                 &[
@@ -2191,7 +2323,7 @@ mod tests {
             r#"{"$ref":"https://example.invalid/remote-schema"}"#,
             "42",
         ] {
-            let content = format!("{{\"schema\":{{\"data\":{schema}}}}}");
+            let content = format!(r#"{{"description":"Home","schema":{{"data":{schema}}}}}"#);
             let report = check(
                 r#"{"pages":["pages/home"]}"#,
                 &[
@@ -2237,7 +2369,7 @@ mod tests {
             InputFile::new(".aixignore", b"ignored.ts"),
             InputFile::new("ignored.ts", b"const broken = ;"),
             InputFile::new("helper.js", b"export const count = 1;"),
-            InputFile::new("home.ink", br#"<script def>{"schema":{"data":{"type":"object"}}}</script><page><view /></page><script lang="ts">const count: number = 1;</script>"#),
+            InputFile::new("home.ink", br#"<script def>{"description":"Home","schema":{"data":{"type":"object"}}}</script><page><view /></page><script lang="ts">const count: number = 1;</script>"#),
         ])
         .unwrap();
         assert!(!prepared.report.has_errors());
