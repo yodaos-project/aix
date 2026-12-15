@@ -25,8 +25,8 @@ Install MoonBit, wasm-pack and Node.js 22+ before running the build.
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
-npm ci --prefix crates/aix-web
-npm run build --prefix crates/aix-web
+npm ci --prefix packages/web
+npm run build --prefix packages/web
 ```
 
 ## Historical Rust reader split
@@ -73,7 +73,7 @@ and `docs/benchmarks/wasm-split.json`.
 To repeat after building the npm CLI and Web SDK:
 
 ```bash
-cd crates/aix-web
+cd packages/web
 AIX_TEST_BROWSER_CHANNEL=chrome node scripts/benchmark-wasm.js /tmp/aix-wasm-measurement.json
 ```
 

@@ -13,7 +13,7 @@ async function main() {
   }
   fs.mkdirSync(distDir, { recursive: true });
 
-  require('../../../crates/aix-web/scripts/build-moonbit')(distDir, 'nodejs');
+  require('../../web/scripts/build-moonbit')(distDir, 'nodejs');
 
   // The WASM wrapper is intentionally NOT bundled: cli.ts loads it through a
   // dynamic require so its __dirname stays correct. Runtime-only node_modules

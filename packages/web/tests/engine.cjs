@@ -207,7 +207,7 @@ function samples(data) {
     );
 }
 function media(api) {
-  const root = path.resolve(__dirname, '../../aix-pack/tests/data');
+  const root = path.resolve(__dirname, 'data');
   for (const name of fs.readdirSync(root).filter((n) => /\.(mp4|m4a)$/.test(n))) {
     const data = fs.readFileSync(path.join(root, name));
     const kind = name.endsWith('.mp4') ? 'video' : 'audio';

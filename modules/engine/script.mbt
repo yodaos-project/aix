@@ -81,6 +81,11 @@ fn compact_script(
       units[index].printedStart = out.to_string().length()
     }
     if fold < folds.length() && folds[fold].start == start {
+      // A leading-dot literal can touch a keyword, but its integer
+      // replacement would turn e.g. "return.5+.5" into "return1".
+      if start == last && start > 0 && text[start] == 46 {
+        out.write_char(' ')
+      }
       out.write_string(folds[fold].text)
       last = folds[fold].end
       fold += 1
@@ -117,43 +122,19 @@ priv struct PrintedScript {
 let printed_scripts : Map[String, PrintedScript] = Map([])
 
 ///|
-/// Find the first declaration that differs. Reuse its surroundings only
-/// when both sides are byte-for-byte identical and the changed declaration
-/// still binds and exports the same name. All other edits get a full parse.
-fn previous_script(host : Js, path : String, text : String) -> String? {
-  guard printed_scripts.get(path) is Some(old) else { return None }
-  if old.original == text {
-    return Some(old.code)
-  }
-  guard path.length() + text.length() <= 16384 else { return None }
-  let units = old.units
-  let mut lo = 0
-  let mut hi = units.length()
-  let mut confirmed = 0
-  while lo < hi {
-    let mid = (lo + hi) / 2
-    let limit = units[mid].end
-    if limit <= text.length() &&
-      slice(text, confirmed, limit) == slice(old.original, confirmed, limit) {
-      confirmed = limit
-      lo = mid + 1
-    } else {
-      hi = mid
-    }
-  }
-  guard lo < units.length() else { return None }
-  let unit = units[lo]
-  let delta = text.length() - old.original.length()
-  let end = unit.end + delta
-  guard end > unit.start &&
-    unit.printedEnd > unit.printedStart &&
-    slice(text, confirmed, unit.start) ==
-    slice(old.original, confirmed, unit.start) &&
-    slice(text, end, text.length()) ==
-    slice(old.original, unit.end, old.original.length()) &&
-    text[unit.start] == old.original[unit.start] else {
-    return None
-  }
+const MaxChangedDeclarations = 8
+
+///|
+/// Reparse a complete top-level declaration. The binding, export and
+/// statement boundaries must survive, including the explicit semicolon.
+fn reprint(
+  host : Js,
+  path : String,
+  text : String,
+  unit : Declaration,
+  end : Int32,
+) -> String? {
+  guard unit.printedEnd > unit.printedStart else { return None }
   let changed = slice(text, unit.start, end)
   let parsed = host.call("script", [js(changed), js(path), js(true)])
   guard parsed.get("units").items().length() == 1 else { return None }
@@ -163,23 +144,84 @@ fn previous_script(host : Js, path : String, text : String) -> String? {
     replacement.get("end").int() == changed.length() else {
     return None
   }
-  let code = compact_script(changed, parsed, [])
-  let shift = code.length() - (unit.printedEnd - unit.printedStart)
-  old.code = slice(old.code, 0, unit.printedStart) +
-    code +
-    slice(old.code, unit.printedEnd, old.code.length())
-  old.original = text
-  unit.end = end
-  unit.printedEnd += shift
-  if delta != 0 || shift != 0 {
-    for i in (lo + 1)..<units.length() {
-      let next = units[i]
-      next.start += delta
-      next.end += delta
-      next.printedStart += shift
-      next.printedEnd += shift
+  Some(compact_script(changed, parsed, []))
+}
+
+///|
+/// A single edit may change length. For several edits, reuse only unchanged
+/// source boundaries. Validate every replacement before updating any cache
+/// entry, so a later failed parse cannot leave a partially edited script.
+fn previous_script(host : Js, path : String, text : String) -> String? {
+  guard printed_scripts.get(path) is Some(old) else { return None }
+  if old.original == text {
+    return Some(old.code)
+  }
+  guard path.length() + text.length() <= 16384 else { return None }
+  let units = old.units
+  let delta = text.length() - old.original.length()
+  let edits : Array[(Int32, String)] = []
+  let mut lo = 0
+  let mut confirmed = 0
+  while true {
+    // Skip runs of unchanged declarations and the gaps between them.
+    let mut hi = units.length()
+    while lo < hi {
+      let mid = (lo + hi) / 2
+      let limit = units[mid].end
+      if limit <= text.length() &&
+        slice(text, confirmed, limit) == slice(old.original, confirmed, limit) {
+        confirmed = limit
+        lo = mid + 1
+      } else {
+        hi = mid
+      }
+    }
+    guard lo < units.length() else { return None }
+    let unit = units[lo]
+    let end = unit.end + delta
+    guard end > unit.start &&
+      slice(text, confirmed, unit.start) ==
+      slice(old.original, confirmed, unit.start) &&
+      text[unit.start] == old.original[unit.start] else {
+      return None
+    }
+    let last = slice(text, end, text.length()) ==
+      slice(old.original, unit.end, old.original.length())
+    // Bound repeated parsing and suffix copies on widespread edits.
+    if !last && (delta != 0 || edits.length() + 1 >= MaxChangedDeclarations) {
+      return None
+    }
+    guard reprint(host, path, text, unit, end) is Some(code) else {
+      return None
+    }
+    edits.push((lo, code))
+    if last {
+      break
+    }
+    confirmed = end
+    lo += 1
+  }
+  // Apply from right to left so pending ranges retain their original offsets.
+  for i = edits.length() - 1; i >= 0; i = i - 1 {
+    let (index, code) = edits[i]
+    let unit = units[index]
+    let shift = code.length() - (unit.printedEnd - unit.printedStart)
+    old.code = slice(old.code, 0, unit.printedStart) +
+      code +
+      slice(old.code, unit.printedEnd, old.code.length())
+    unit.end += delta
+    unit.printedEnd += shift
+    if delta != 0 || shift != 0 {
+      for j in (index + 1)..<units.length() {
+        let next = units[j]
+        next.start += delta
+        next.end += delta
+        next.printedStart += shift
+        next.printedEnd += shift
+      }
     }
   }
+  old.original = text
   Some(old.code)
 }
 

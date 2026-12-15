@@ -236,7 +236,7 @@ aix runtime select
 ## 开发
 
 ```bash
-npm ci --prefix ../../crates/aix-web
+npm ci --prefix ../web
 npm ci
 npm run build
 node dist/cli.js --help

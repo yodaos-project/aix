@@ -26,8 +26,8 @@ AIX 使用语义化版本。一次发布使用同一个版本号，覆盖 Rust w
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test --workspace
    cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
-   npm ci --prefix crates/aix-web
-   npm run build --prefix crates/aix-web
+   npm ci --prefix packages/web
+   npm run build --prefix packages/web
    npm ci --prefix packages/cli
    npm run build --prefix packages/cli
    git diff --check
@@ -82,10 +82,10 @@ npm publish --dry-run
 
 ### `@yodaos-pkg/aix`
 
-当前没有专门发布 Web/WASM npm 包的 GitHub Actions workflow。应先构建发布目录，再发布 `crates/aix-web/dist`：
+当前没有专门发布 Web/WASM npm 包的 GitHub Actions workflow。应先构建发布目录，再发布 `packages/web/dist`：
 
 ```bash
-cd crates/aix-web
+cd packages/web
 npm ci
 npm run build
 npm publish ./dist --access public --dry-run

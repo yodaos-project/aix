@@ -321,7 +321,7 @@ Choose the registry with `AIX_NPM_REGISTRY=npm` (default) or
 ## Development
 
 ```bash
-npm ci --prefix ../../crates/aix-web
+npm ci --prefix ../web
 npm ci
 npm run build
 node dist/cli.js --help

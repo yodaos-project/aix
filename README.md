@@ -61,8 +61,8 @@ The CLI also supports launching installed pages and widgets, device inspection, 
 | Surface | Package | Use it for |
 | --- | --- | --- |
 | Rust reader | [`aiui-aix`](crates/aix) | Read packages, inspect pages and tools, and verify signatures; supports `no_std + alloc`. |
-| MoonBit packer | [`aix/engine`](crates/aix-pack) | Build and optimize packages in memory. |
-| Web / TypeScript | [`@yodaos-pkg/aix`](crates/aix-web) | Read, pack, and inspect `.aix` files through WASM. |
+| MoonBit packer | [`aix/engine`](modules) | Build and optimize packages in memory. |
+| Web / TypeScript | [`@yodaos-pkg/aix`](packages/web) | Read, pack, and inspect `.aix` files through WASM. |
 | CLI | [`@yodaos-pkg/aix-cli`](packages/cli) | Check, preview, package, inspect, and install from a terminal. |
 
 For example, the Web package can inspect a file selected in the browser:
@@ -79,14 +79,14 @@ See the [Web API](docs/api.md) for setup and the full API. You can also use [Pla
 
 ## Develop this repository
 
-The implementation lives in `crates/aix`, `crates/aix-pack`, and `crates/aix-web`; the npm CLI lives in `packages/cli`, and the documentation site in `docs`.
+The Rust reader lives in `crates/aix`. The [MoonBit workspace](modules) builds the shared tooling for `packages/web` and `packages/cli`. The documentation site lives in `docs`.
 
 ```bash
 cargo test -p aiui-aix
 cargo check -p aiui-aix --no-default-features
 cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
-npm ci --prefix crates/aix-web
-npm run build --prefix crates/aix-web
+npm ci --prefix packages/web
+npm run build --prefix packages/web
 npm ci --prefix packages/cli
 npm run build --prefix packages/cli
 ```

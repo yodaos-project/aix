@@ -157,25 +157,22 @@ jobs:
           cache: npm
           cache-dependency-path: |
             packages/cli/package-lock.json
-            crates/aix-web/package-lock.json
+            packages/web/package-lock.json
 
       - name: Install MoonBit
         run: |
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
-      - name: Test MoonBit engine
-        working-directory: crates/aix-pack/engine
-        run: moon test --target js --frozen --deny-warn
-
-      - name: Test MoonBit Wasm codecs
-        working-directory: crates/aix-pack/moonbit
+      - name: Test MoonBit modules
+        working-directory: modules
         run: |
           moon update
-          moon test --target wasm --deny-warn
+          moon test engine web --target js --deny-warn
+          moon test pack pack/checksum pack/jpeg --target wasm --frozen --deny-warn
 
       - name: Install Web SDK dependencies
-        working-directory: crates/aix-web
+        working-directory: packages/web
         run: npm ci
 
       - name: Install wasm-pack
@@ -221,13 +218,13 @@ jobs:
         run: node dist/cli.js --help
 
       - name: Build Web SDK
-        working-directory: crates/aix-web
+        working-directory: packages/web
         run: npm run build
 
       - name: Install Chromium
-        working-directory: crates/aix-web
+        working-directory: packages/web
         run: npx playwright install --with-deps chromium
 
       - name: Test browser SDK and CLI parity
-        working-directory: crates/aix-web
+        working-directory: packages/web
         run: npm test

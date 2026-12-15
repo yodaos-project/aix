@@ -28,7 +28,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             docs/package-lock.json
-            crates/aix-web/package-lock.json
+            packages/web/package-lock.json
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -50,13 +50,13 @@ jobs:
         run: npm ci
         working-directory: docs
 
-      - name: Install aix-web dependencies
+      - name: Install Web SDK dependencies
         run: npm ci
-        working-directory: crates/aix-web
+        working-directory: packages/web
 
-      - name: Build aix-web package
+      - name: Build Web SDK
         run: npm run build
-        working-directory: crates/aix-web
+        working-directory: packages/web
 
       - name: Build docs
         run: npm run build

@@ -1,6 +1,18 @@
 import Ajv from 'ajv';
+import Ajv04 from 'ajv-draft-04';
+import draft06 from 'ajv/dist/refs/json-schema-draft-06.json';
 import Ajv2019 from 'ajv/dist/2019';
 import Ajv2020 from 'ajv/dist/2020';
+
+// Match the original checker's default. Only a trailing empty fragment
+// is optional. An unrecognized dialect must never fall back to another.
+const drafts = new Map([
+  ['http://json-schema.org/draft-04/schema', Ajv04],
+  ['http://json-schema.org/draft-06/schema', Ajv],
+  ['http://json-schema.org/draft-07/schema', Ajv],
+  ['https://json-schema.org/draft/2019-09/schema', Ajv2019],
+  ['https://json-schema.org/draft/2020-12/schema', Ajv2020],
+]);
 
 // Meta-schema validation checks keyword shapes. For local structural
 // constraints the only extra compilation check is Unicode regexp syntax.
@@ -56,11 +68,12 @@ export function schema(data) {
     valid.set(key, true);
     return;
   }
-  const Validator = data.$schema?.includes?.('2020-12')
-    ? Ajv2020
-    : data.$schema?.includes?.('2019-09')
-      ? Ajv2019
-      : Ajv;
+  const dialect = data.$schema;
+  const Validator =
+    dialect === undefined
+      ? Ajv2020
+      : typeof dialect === 'string' && drafts.get(dialect.replace(/#$/, ''));
+  if (!Validator) return { path: '/$schema', message: 'Unknown JSON Schema dialect' };
   let ajv = validators.get(Validator);
   if (!ajv) {
     ajv = new Validator({
@@ -69,6 +82,7 @@ export function schema(data) {
       validateFormats: false,
       addUsedSchema: false,
     });
+    if (Validator === Ajv) ajv.addMetaSchema(draft06);
     validators.set(Validator, ajv);
   }
   try {

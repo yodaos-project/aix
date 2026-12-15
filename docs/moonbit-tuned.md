@@ -103,11 +103,11 @@ export AIX_RUST_CLI_DIST=/path/to/rust/packages/cli/dist
 export AIX_PREVIOUS_WEB_DIST=/path/to/previous/crates/aix-web/dist
 export AIX_PREVIOUS_CLI_DIST=/path/to/previous/packages/cli/dist
 export AIX_TEST_BROWSER_CHANNEL=chrome
-npm ci --prefix crates/aix-web
+npm ci --prefix packages/web
 npm ci --prefix packages/cli
-npm run build --prefix crates/aix-web
+npm run build --prefix packages/web
 npm run build --prefix packages/cli
-npm run bench:moonbit --prefix crates/aix-web
+npm run bench:moonbit --prefix packages/web
 npm run bench:moonbit --prefix packages/cli
 ```
 

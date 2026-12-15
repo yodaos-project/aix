@@ -3,27 +3,49 @@ const { buildSync } = require('esbuild');
 const path = require('node:path');
 const fs = require('node:fs');
 const root = path.resolve(__dirname, '../../..');
-const web = path.join(root, 'crates/aix-web/moonbit');
+const web = path.resolve(__dirname, '../bindings');
 
-function compile(directory, name, backend, target) {
-  const out = path.join(root, 'target/moonbit', target, name);
+function compile(names, backend, target) {
+  const out = path.join(root, 'target/moonbit', target, 'modules');
   const moon = require('./moon')('moon');
-  const cwd = path.join(root, 'crates', directory);
+  const cwd = path.join(root, 'modules');
   // The compiler and registry must use the same SDK even when MOON_HOME
   // is unset and the checkout supplies its own toolchain.
   const env = path.isAbsolute(moon)
     ? { ...process.env, MOON_HOME: path.dirname(path.dirname(moon)) }
     : process.env;
-  const args = ['build', '--target', backend, '--release', '--deny-warn', '--target-dir', out];
+  const args = [
+    'build',
+    ...names,
+    '--target',
+    backend,
+    '--release',
+    '--deny-warn',
+    '--target-dir',
+    out,
+    '--output-json',
+  ];
+  const build = () => execFileSync(moon, args, { cwd, env, encoding: 'utf8' });
+  let log;
   try {
-    const log = execFileSync(moon, args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    if (log) process.stdout.write(log);
+    log = build();
   } catch (error) {
     if (!/resolve registry dependency|moon update/.test(String(error.stderr))) throw error;
     execFileSync(moon, ['update'], { cwd, env, stdio: 'inherit' });
-    execFileSync(moon, args, { cwd, env, stdio: 'inherit' });
+    log = build();
   }
-  return path.join(out, backend, 'release/build', name + (backend === 'js' ? '.js' : '.wasm'));
+  const artifacts = log
+    .trim()
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  return names.map((name) => {
+    const artifact = artifacts.find(
+      (item) => item.$message_type === 'artifact' && item.package === 'aix/' + name,
+    );
+    if (!artifact) throw new Error('Missing MoonBit artifact for aix/' + name);
+    return artifact.path;
+  });
 }
 
 module.exports = function buildMoonBit(dist, target = 'web') {
@@ -34,7 +56,7 @@ module.exports = function buildMoonBit(dist, target = 'web') {
   fs.mkdirSync(pkg, { recursive: true });
   require('./build-core')(dest, target);
   fs.renameSync(path.join(dest, 'aix_web.js'), path.join(dest, 'bindings.js'));
-  const wasm = compile('aix-pack/moonbit', 'pack', 'wasm', target);
+  const [wasm] = compile(['pack'], 'wasm', target);
   execFileSync(
     require('./moon')('moon-wasm-opt'),
     [
@@ -50,10 +72,8 @@ module.exports = function buildMoonBit(dist, target = 'web') {
     ],
     { stdio: 'inherit' },
   );
-  const alias = {
-    'aix-engine': compile('aix-pack/engine', 'engine', 'js', target),
-    'aix-moonbit': compile('aix-web/moonbit', 'web', 'js', target),
-  };
+  const [engine, adapter] = compile(['engine', 'web'], 'js', target);
+  const alias = { 'aix-engine': engine, 'aix-moonbit': adapter };
   const bundle = (input, outfile) => {
     const split = browser && input === 'browser.js';
     buildSync({

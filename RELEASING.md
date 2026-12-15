@@ -26,8 +26,8 @@ Do not reuse a published version. The release tag is `v<version>`, for example `
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test --workspace
    cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
-   npm ci --prefix crates/aix-web
-   npm run build --prefix crates/aix-web
+   npm ci --prefix packages/web
+   npm run build --prefix packages/web
    npm ci --prefix packages/cli
    npm run build --prefix packages/cli
    git diff --check
@@ -82,10 +82,10 @@ npm publish --dry-run
 
 ### `@yodaos-pkg/aix`
 
-There is currently no dedicated GitHub Actions workflow for the Web/WASM npm package. Build the publishable directory and publish `crates/aix-web/dist`:
+There is currently no dedicated GitHub Actions workflow for the Web/WASM npm package. Build the publishable directory and publish `packages/web/dist`:
 
 ```bash
-cd crates/aix-web
+cd packages/web
 npm ci
 npm run build
 npm publish ./dist --access public --dry-run

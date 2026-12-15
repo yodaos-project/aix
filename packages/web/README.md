@@ -150,8 +150,9 @@ Ink file locations. TypeScript semantic, import-resolution, and compiler-option
 checks are currently excluded. No type environment is loaded, and checks do not
 emit or run code.
 
-Page `schema.data` is validated against `$schema` (2020-12 by default), including
-nested keywords, patterns, and local references. Missing/null schemas remain
+Page `schema.data` supports JSON Schema drafts 04, 06, 07, 2019-09 and 2020-12.
+Without `$schema`, checks use 2020-12. Validation covers nested keywords,
+patterns and local references. Missing/null schemas remain
 accepted. External schema resources are not fetched. These checks validate
 schema declarations, not runtime data; packing and reader semantics are unchanged.
 
@@ -159,19 +160,19 @@ schema declarations, not runtime data; packing and reader semantics are unchange
 
 The official browser lab now lives in the docs site at `/play`.
 
-If you are developing inside this repository, install dependencies in `crates/aix-web` first:
+If you are developing inside this repository, install dependencies in `packages/web` first:
 
 ```bash
 npm install
 ```
 
-1. Build the local `aix-web` package:
+1. Build the local Web SDK:
 
 ```bash
 npm run build
 ```
 
-This step builds the `aix-web` WebAssembly bundle and TypeScript output into `dist/`, which is what the docs-integrated Package Lab loads.
+Play loads the Web SDK's Wasm and TypeScript build outputs from `dist/`.
 
 2. Install the docs dependencies:
 
@@ -443,7 +444,7 @@ underscore-prefixed targets; `current`/`blank` are input aliases only.
 
 ## Build
 
-Install MoonBit, Node.js 22+, wasm-pack and Rust with the `wasm32-unknown-unknown` target. Run the following in `crates/aix-web`.
+Install MoonBit, Node.js 22+, wasm-pack and Rust with the `wasm32-unknown-unknown` target. Run the following in `packages/web`.
 
 ```bash
 npm run build

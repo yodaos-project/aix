@@ -72,8 +72,8 @@ async function main() {
     }
     const origin = `https://127.0.0.1:${server.address().port}/`;
     await page.goto(origin);
-    const tone = Array.from(fs.readFileSync(path.resolve(__dirname, '../../aix-pack/tests/data/tone-flat.m4a')));
-    const video = Array.from(fs.readFileSync(path.resolve(__dirname, '../../aix-pack/tests/data/pattern-tone-flat.mp4')));
+    const tone = Array.from(fs.readFileSync(path.resolve(__dirname, '../tests/data/tone-flat.m4a')));
+    const video = Array.from(fs.readFileSync(path.resolve(__dirname, '../tests/data/pattern-tone-flat.mp4')));
     const result = await page.evaluate(async ({ tone, video, studioUploadSource }) => {
       const { AIX } = await import('./index.js');
       const inputs = () => [

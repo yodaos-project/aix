@@ -1065,9 +1065,9 @@ interface Tool {
 ## 本地构建 SDK {#build-from-source}
 
 ~~~bash
-cd crates/aix-web
+cd packages/web
 npm install
 npm run build
 ~~~
 
-构建产物位于 `crates/aix-web/dist`。自行托管时，请提供完整的产物目录。SDK 使用 `pkg-reader/` 打开包，检查、打包和优化时按需加载 `pkg/`。参见 [WASM 加载说明（英文）](/wasm?lang=en)。
+构建产物位于 `packages/web/dist`。自行托管时，请提供完整的产物目录。SDK 使用 `pkg-reader/` 打开包，检查、打包和优化时按需加载 `pkg/`。参见 [WASM 加载说明（英文）](/wasm?lang=en)。

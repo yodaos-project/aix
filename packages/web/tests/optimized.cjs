@@ -6,20 +6,26 @@ async function exercise(api) {
   const file = (path, text) => ({ path, data: new TextEncoder().encode(text) });
   const options = { buildId: 'optimize-test', optimize: false };
   const app = file('app.json', '{"pages":[]}');
-  const pack = async (files) => {
+  const pack = async (files, optimizeAgain) => {
     if (api) {
       const out = api.pack_aix_from_source([app, ...files], options.buildId);
       try {
-        return new api.AixReaderWasm(out.data);
+        if (!optimizeAgain) return new api.AixReaderWasm(out.data);
+        const optimized = api.optimize_aix(out.data);
+        try {
+          return new api.AixReaderWasm(optimized.data);
+        } finally {
+          optimized.free();
+        }
       } finally {
         out.free();
       }
     }
     const out = await AIX.packFromSource([app, ...files], options);
-    return AIX.From(out.data);
+    return AIX.From(optimizeAgain ? (await AIX.optimize(out.data)).data : out.data);
   };
-  const source = async (text, name = 'app.js') => {
-    const reader = await pack([file(name, text)]);
+  const source = async (text, name = 'app.js', optimizeAgain = false) => {
+    const reader = await pack([file(name, text)], optimizeAgain);
     try {
       return new TextDecoder().decode(api ? reader.read_file(name) : reader.readFile(name));
     } finally {
@@ -45,6 +51,42 @@ async function exercise(api) {
   // Only the literal test module above is imported.
   const mod = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(code));
   result.values = JSON.stringify(mod.values);
+  // A leading dot may touch a keyword. A folded integer cannot.
+  // Reuse the same path for a cache hit, then edit one declaration.
+  const fractional = async (expr, again = false) => {
+    const input = 'export function f(){return' + expr + '}\nexport const other = 0;';
+    const output = await source(input, 'fraction.js', again);
+    const packed = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(output));
+    return packed.f();
+  };
+  result.fractions = [
+    await fractional('.5+.5'),
+    await fractional('.5+.5'),
+    await fractional('.25*8'),
+    await fractional('.25*4', true),
+    await fractional('/* comment */.5+.5'),
+    await fractional('\n.5+.5'),
+  ];
+  const multi = (a, b) =>
+    'export const a=' + a + ';\nexport const mid=4;\nexport const b=' + b + ';';
+  const original = multi('1+2', '345');
+  const edited = multi('123', '2+3');
+  const update = (input) => source(input, 'multiple.js');
+  await update(original);
+  let serialMulti = 0;
+  for (const input of [edited, multi('123', '6+7'), original]) {
+    if ((await update(input)) !== (await source(input, 'fresh-multi-' + serialMulti++ + '.js')))
+      throw Error('Multiple edits produced stale script output');
+  }
+  // A failed second replacement must leave the first one uncommitted.
+  try {
+    await update(multi('123', '2+ '));
+    throw Error('Invalid second edit accepted');
+  } catch (error) {
+    if (!String(error).includes('multiple.js')) throw error;
+  }
+  if ((await update(original)) !== (await source(original, 'after-failure.js')))
+    throw Error('Failed edit corrupted the script cache');
   result.changed = [];
   for (const n of [1, 1, 2, 1]) {
     result.changed.push(await source('export const value = ' + n + ' + 2;'));
@@ -150,6 +192,7 @@ module.exports = async function optimized(browser, url, cli) {
       await exercise(require(path.join(path.dirname(cli), 'pkg/aix_web.js'))),
     );
     assert.deepEqual(JSON.parse(result.values), [null, 'raw  // text 4', true, 8, '3', 3]);
+    assert.deepEqual(result.fractions, [1, 1, 2, 1, 1, undefined]);
     assert.deepEqual(
       result.changed,
       [3, 3, 4, 3].map((n) => 'export const value=' + n + ';'),

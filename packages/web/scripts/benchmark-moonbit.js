@@ -1,4 +1,4 @@
-// Run from crates/aix-web after npm ci. No publishing or external servers.
+// Run from packages/web after npm ci. No publishing or external servers.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -16,7 +16,15 @@ const previous =
   path.join(root, 'target/moonbit-bench-optimized/moonbit/dist');
 const baseline =
   process.env.AIX_RUST_WEB_DIST || path.join(root, 'target/moonbit-linked-bench/rust/dist');
-const variants = fs.existsSync(previous) ? ['rust', 'previous', 'moonbit'] : ['rust', 'moonbit'];
+// The optional Rust control changes only InputFile's typed-array transfer.
+const bulk = process.env.AIX_RUST_BULK_WEB_DIST;
+const sourcesByName = {
+  rust: baseline,
+  ...(bulk && { rustBulk: bulk }),
+  ...(fs.existsSync(previous) && { previous }),
+  moonbit: path.join(web, 'dist'),
+};
+const variants = Object.keys(sourcesByName);
 const samples = 33;
 const shapes = [
   [10, 1024],
@@ -26,11 +34,10 @@ const shapes = [
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, encoding: 'utf8' }).trim();
 
 function build(name) {
-  const source =
-    name === 'rust' ? baseline : name === 'previous' ? previous : path.join(web, 'dist');
+  const source = sourcesByName[name];
   assert(
     fs.existsSync(path.join(source, 'index.js')),
-    'Build the SDK first or set AIX_RUST_WEB_DIST for the Rust baseline',
+    'Missing ' + name + ' Web SDK distribution at ' + source,
   );
   const dist = path.join(out, name, 'dist');
   fs.rmSync(dist, { recursive: true, force: true });
@@ -57,7 +64,7 @@ function sizes(name) {
 // is compressed separately. HTTP overhead and browser caches are excluded.
 function firstPackSize(name, files) {
   assert(files.includes('pkg/aix_web_bg.wasm'));
-  assert.equal(files.includes('pkg-reader/aix_web_bg.wasm'), name !== 'rust');
+  assert.equal(files.includes('pkg-reader/aix_web_bg.wasm'), !name.startsWith('rust'));
   const result = { files: files.sort(), bytes: 0, gzipBytes: 0 };
   for (const file of files) {
     const data = fs.readFileSync(path.join(out, name, 'dist', file));
@@ -130,17 +137,23 @@ async function measure({ variants, samples, shapes, mixed, video, images, frames
     const text = 'the quick brown fox jumps over the lazy dog '
       .repeat(Math.ceil(size / 44))
       .slice(0, size);
-    fixtures[count + 'x' + size] = [
-      ['app.json', '{"pages":[]}'],
-      ...Array.from({ length: count }, (_, i) => ['data/file_' + i + '.txt', text]),
-    ].map(file);
+    // Match the CLI control: different first six bytes, same size and similar compressibility.
+    for (const distinct of count === 500 ? [false, true] : [false]) {
+      fixtures[count + 'x' + size + (distinct ? '-unique' : '')] = [
+        ['app.json', '{"pages":[]}'],
+        ...Array.from({ length: count }, (_, i) => [
+          'data/file_' + i + '.txt',
+          distinct ? String(i).padStart(5, '0') + ' ' + text.slice(6) : text,
+        ]),
+      ].map(file);
+    }
   }
   function equal(a, b, label) {
     if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error('Mismatch in ' + label);
   }
   // Compression and JS printers differ. Decode both through the old reader
   // and compare the exports of the synthetic JS functions after minification.
-  async function verify(original, candidate, key, edit) {
+  async function verify(original, candidate, key, edit, twoEdits = false) {
     const [a, b] = await Promise.all([sdk[0].From(original.data), sdk[0].From(candidate.data)]);
     equal(
       a.list().map((e) => e.name),
@@ -170,6 +183,7 @@ async function measure({ variants, samples, shapes, mixed, video, images, frames
             const exports = await import(url);
             for (let i = 0; i < 100; i++) equal(exports['add' + i](73), 73 + i, 'script export');
             if (edit !== undefined) equal(exports.edit, edit, 'updated export');
+            if (twoEdits) equal(exports.headEdit, edit, 'second updated export');
           } finally {
             URL.revokeObjectURL(url);
           }
@@ -257,7 +271,18 @@ async function measure({ variants, samples, shapes, mixed, video, images, frames
       // between two groups of unchanged functions.
       const head = [];
       const middle = [];
+      const twoEdits = [];
       for (let i = 0; i < sources.length; i++) {
+        twoEdits.push(
+          mixed.map(([name, body]) =>
+            file([
+              name,
+              name === 'utils.js'
+                ? 'export const headEdit = ' + i + ';\n' + body + '\nexport const edit = ' + i + ';'
+                : body,
+            ]),
+          ),
+        );
         for (const [inputs, position] of [
           [head, 0],
           [middle, 50],
@@ -283,11 +308,39 @@ async function measure({ variants, samples, shapes, mixed, video, images, frames
           10,
         ),
       };
-      for (const inputs of [archives, head, middle]) {
+      const both = [];
+      for (const input of twoEdits) both.push((await rust.packFromSource(input, options)).data);
+      result.twoEdits = {
+        pack: await time(
+          changed((api, i) => api.packFromSource(twoEdits[i], options)),
+          10,
+        ),
+        optimize: await time(
+          changed((api, i) => api.optimize(both[i])),
+          10,
+        ),
+      };
+      for (const inputs of [archives, head, middle, both]) {
         for (const i of [0, 1, inputs.length - 1]) {
           const expected = await rust.optimize(inputs[i]);
-          for (const api of sdk.slice(1))
-            await verify(expected, await api.optimize(inputs[i]), 'changed script', i);
+          for (const api of sdk.slice(1)) {
+            await verify(
+              expected,
+              await api.optimize(inputs[i]),
+              'changed script',
+              i,
+              inputs === both,
+            );
+            if (inputs === both) {
+              await verify(
+                await rust.packFromSource(twoEdits[i], options),
+                await api.packFromSource(twoEdits[i], options),
+                'two edits',
+                i,
+                true,
+              );
+            }
+          }
         }
       }
     }
@@ -441,9 +494,7 @@ async function main() {
     }
     const page = await browser.newPage();
     await page.goto(url);
-    const video = fs.readFileSync(
-      path.join(root, 'crates/aix-pack/tests/data/pattern-tone-flat.mp4'),
-    );
+    const video = fs.readFileSync(path.join(web, 'tests/data/pattern-tone-flat.mp4'));
     const image = {
       width: 128,
       height: 128,

@@ -119,6 +119,39 @@ test('checks traditional Page markup in the shared engine', {
   assert.equal(checks.find((check) => check.id === 'structure').status, 'failed');
   assert.match(checks.find((check) => check.id === 'json').label, /3 files/);
 });
+function schemaPages(schemas) {
+  const files = {'app.json': JSON.stringify({pages: Object.keys(schemas)})};
+  for (const [page, data] of Object.entries(schemas)) {
+    files[page + '.json'] = JSON.stringify({description: page, schema: {data}});
+    files[page + '.wxml'] = '<view/>';
+  }
+  return files;
+}
+test('defaults to 2020-12 and checks nested schema keywords', schemaPages({
+  defs: {$defs: {entry: {type: 'bogus'}}},
+  deps: {dependentRequired: {a: 'b'}},
+  min: {minContains: 'two'},
+  prefix: {type: 'array', prefixItems: [{type: 'bogus'}]},
+  tuple: {type: 'array', items: [{type: 'integer'}]},
+  unevaluated: {unevaluatedProperties: 42},
+  valid: {type: 'array', prefixItems: [{type: 'integer'}], items: false},
+}), ({diagnostics}) => {
+  assert.deepEqual(diagnostics.map(d => [d.path, d.code]),
+    ['defs', 'deps', 'min', 'prefix', 'tuple', 'unevaluated'].map(p => [p + '.json', 'AIX047']));
+});
+test('honors explicit schema drafts independently of the default', schemaPages({
+  four: {$schema: 'http://json-schema.org/draft-04/schema#', minimum: 0, exclusiveMinimum: true},
+  six: {$schema: 'http://json-schema.org/draft-06/schema#', exclusiveMinimum: 0},
+  seven: {$schema: 'http://json-schema.org/draft-07/schema#', items: [{type: 'integer'}]},
+  nineteen: {$schema: 'https://json-schema.org/draft/2019-09/schema', items: [{type: 'integer'}]},
+  twenty: {$schema: 'https://json-schema.org/draft/2020-12/schema', prefixItems: [{type: 'integer'}]},
+  badFour: {$schema: 'http://json-schema.org/draft-04/schema#', exclusiveMinimum: 0},
+  badSix: {$schema: 'http://json-schema.org/draft-06/schema#', exclusiveMinimum: true},
+  unknown: {$schema: 'https://example.invalid/2020-12/schema', type: 'string'},
+}), ({diagnostics}) => {
+  assert.deepEqual(diagnostics.map(d => [d.path, d.code]),
+    ['badFour', 'badSix', 'unknown'].map(p => [p + '.json', 'AIX047']));
+});
 test('shares schema permission and syntax diagnostics', {
   'app.json': '{"pages":["pages/home"]}',
   'pages/home.ink': '<script def>{"description":"Home","schema":{"data":{"properties":{"count":{"type":"invalid"}}}}}</script><page><view /></page><script lang="ts">const count: number = "bad"; navigator.geolocation.getCurrentPosition(() => {});</script>',

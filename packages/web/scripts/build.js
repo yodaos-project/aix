@@ -3,7 +3,7 @@ const path = require('path');
 
 const rootDir = path.resolve(__dirname, '..');
 const distDir = path.join(rootDir, 'dist');
-const cargoPath = path.join(rootDir, '../aix/Cargo.toml');
+const cargoPath = path.join(rootDir, '../../crates/aix/Cargo.toml');
 const packagePath = path.join(rootDir, 'package.json');
 
 // Get version from Cargo.toml
