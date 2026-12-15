@@ -10,6 +10,12 @@ function embeddedConfig(html) {
   return JSON.parse(html.match(/<script id="aix-preview-config" type="application\/json">([\s\S]*?)<\/script>/)[1]);
 }
 
+function assertInkEntry(html, version) {
+  const importMap = JSON.parse(html.match(/<script type="importmap">([^]*?)<\/script>/)[1]);
+  assert.equal(importMap.imports['@yodaos-pkg/ink'],
+    `https://cdn.jsdelivr.net/npm/@yodaos-pkg/ink@${version}/index.js`);
+}
+
 test('preview HTML escapes metadata and embeds source bytes and selected runtime', (t) => {
   const f = fixture(t);
   const title = `A & B <script>"'</script>\u2028\u2029`;
@@ -35,8 +41,7 @@ test('preview HTML escapes metadata and embeds source bytes and selected runtime
   const files = config.initialState.files;
   assert(!files.some((file) => file.path.startsWith('.aix/')));
   assert.deepEqual(Buffer.from(files.find((file) => file.path === 'assets/icon.bin').base64, 'base64'), Buffer.from([0, 255, 128]));
-  const importMap = JSON.parse(html.match(/<script type="importmap">([^]*?)<\/script>/)[1]);
-  assert.equal(importMap.imports['@yodaos-pkg/ink'], 'https://ga.jspm.io/npm:@yodaos-pkg/ink@0.18.1/index.js');
+  assertInkEntry(html, '0.18.1');
 });
 
 test('preview falls back from an unpublished selection and supports archives', (t) => {
@@ -47,8 +52,10 @@ test('preview falls back from an unpublished selection and supports archives', (
   succeeds(f.run(['pack', project, '-o', archive]));
   const output = path.join(f.root, 'archive.html');
   succeeds(f.run(['preview', archive, '--html-out', output]));
-  const config = embeddedConfig(fs.readFileSync(output, 'utf8'));
+  const html = fs.readFileSync(output, 'utf8');
+  const config = embeddedConfig(html);
   assert.equal(config.inkRuntimeVersion, '0.18.2');
+  assertInkEntry(html, '0.18.2');
   assert.equal(config.initialState.sourceKind, 'aix-file');
   assert.equal(config.initialState.appId, 'my-agent');
   assert(config.initialState.files.some((file) => file.path === 'VERSION'));
@@ -128,7 +135,9 @@ test('static preview serves only its public routes and forwards the requested la
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.match(response.headers.get('content-type'), /text\/html/);
-    assert.equal(embeddedConfig(await response.text()).mode, 'static');
+    const html = await response.text();
+    assert.equal(embeddedConfig(html).mode, 'static');
+    assertInkEntry(html, '0.18.2');
   }
   assert.equal(await (await fetch(url + 'health')).text(), 'ok');
   assert.equal((await fetch(url + 'app.json')).status, 404);
@@ -151,6 +160,7 @@ test('dev preview broadcasts changes and retains the last valid state after arch
   const [, url] = await command.output(/Preview dev server running at (http:\/\/127\.0\.0\.1:\d+\/)/);
   const html = await (await fetch(url)).text();
   assert.equal(embeddedConfig(html).mode, 'dev');
+  assertInkEntry(html, '0.18.2');
   const stateUrl = url + '__aix_preview_state';
   const initial = await (await fetch(stateUrl)).json();
   assert.equal(initial.sourceKind, 'aix-file');
