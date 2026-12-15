@@ -19,3 +19,9 @@
 # OS files
 .DS_Store
 .trae/specs/
+
+# MoonBit package cache and local build output
+/crates/aix-pack/moonbit/.mooncakes/
+/crates/aix-pack/moonbit/_build/
+/crates/aix-pack/engine/_build/
+/crates/aix-web/moonbit/_build/

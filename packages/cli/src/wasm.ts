@@ -1,4 +1,4 @@
-// Loads the wasm-bindgen engine. The wrapper is intentionally loaded via a
+// Loads the MoonBit engine and aiui-aix reader. The wrapper is intentionally loaded via a
 // dynamic require (never bundled) so its internal __dirname resolves the
 // sibling .wasm file, which esbuild would otherwise relocate.
 import path from 'node:path';

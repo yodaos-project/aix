@@ -4,7 +4,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 module.exports = async function testReaderSplit(page, fixture, dist, cli) {
-  const tree = spawnSync('cargo', ['tree', '-p', 'aiui-aix-web', '--no-default-features',
+  const tree = spawnSync('cargo', ['tree', '-p', 'aiui-aix', '--features', 'wasm',
     '--target', 'wasm32-unknown-unknown', '-e', 'normal'], {
     cwd: path.resolve(__dirname, '../../..'), encoding: 'utf8',
   });

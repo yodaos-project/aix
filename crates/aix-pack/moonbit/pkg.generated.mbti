@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "aix/pack"
+
+// Values
+pub fn archive(Int32) -> Int32
+
+pub fn image(Int32, Int32, Int32) -> Int32
+
+pub fn kind(Int32) -> Int32
+
+pub fn path(Int32, Int32) -> Int32
+
+pub fn role(Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

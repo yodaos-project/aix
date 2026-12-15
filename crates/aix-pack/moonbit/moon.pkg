@@ -1,0 +1,18 @@
+import {
+  "aix/pack/checksum",
+  "aix/pack/jpeg",
+  "mizchi/image",
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/compress/flate",
+  "moonbitlang/core/compress/zlib",
+}
+
+pkgtype(kind: "foreign_library")
+
+options(
+  "allow-experimental-packages": [
+    "moonbitlang/core/compress/flate",
+    "moonbitlang/core/compress/zlib",
+  ],
+  link: { "wasm": { "export-memory-name": "memory" } },
+)

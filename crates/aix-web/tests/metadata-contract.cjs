@@ -2,20 +2,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
 const ts = require('typescript');
 
 exports.checkDeclarations = function checkDeclarations(dist) {
-  const native = spawnSync('cargo', ['test', '--quiet', '-p', 'aiui-aix-web', '--lib',
-    'tooling::tests::metadata_contract_fixture', '--', '--exact', '--nocapture'], {
-    cwd: path.resolve(__dirname, '../../..'), encoding: 'utf8',
-  });
-  if (native.error) throw native.error;
-  assert.equal(native.status, 0, native.stderr);
-  const marker = 'AIX_METADATA_CONTRACT=';
-  const output = native.stdout.split('\n').find((line) => line.startsWith(marker));
-  assert(output, 'Native metadata contract test must emit its serialized models');
-  const fixture = JSON.parse(output.slice(marker.length));
+  const fixture = require('./metadata-contract.json');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aix-metadata-contract-'));
   try {
     const generated = path.join(root, 'native-output.ts');

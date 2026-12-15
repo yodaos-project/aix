@@ -1,7 +1,7 @@
 import initReader, { AixReaderWasm } from '../dist/pkg-reader/aix_web.js';
 import type { CheckDiagnostic, CheckOptions, CheckReport } from './check/types.js';
 
-type Tooling = typeof import('../dist/pkg/aix_web.js');
+type Tooling = typeof import('../dist/pkg/sdk.js');
 let toolingPromise: Promise<Tooling> | undefined;
 let readerPromise: ReturnType<typeof initReader> | undefined;
 
@@ -14,8 +14,11 @@ function initializeReader(): ReturnType<typeof initReader> {
 
 // A shared promise prevents concurrent pack/check calls from instantiating
 // separate memories. A failed fetch may be retried by a later SDK call.
-function loadTooling(): Promise<Tooling> {
-  return toolingPromise ??= import('../dist/pkg/aix_web.js').then(async (module) => {
+async function loadTooling(full = false): Promise<Tooling> {
+  // The full entry registers every synchronous dependency before progress
+  // callbacks or staged sessions can observe the operation.
+  if (full) await import('../dist/pkg/aix_web.js');
+  return toolingPromise ??= import('../dist/pkg/sdk.js').then(async (module) => {
     await module.default();
     return module;
   }).catch((error) => {
@@ -291,8 +294,8 @@ export class AIX {
   /** Run source structure, JS/TS syntax, schema, and permission checks in memory. */
   static async checkFromSource(files: AixInputFile[], options?: CheckOptions): Promise<CheckReport> {
     options?.onProgress?.({ type: 'loading_checker' });
-    const [tooling, { checkSource }] = await Promise.all([loadTooling(), import('./check/index.js')]);
-    return checkSource(files, tooling, options);
+    const [tooling, { checkSource }] = await Promise.all([loadTooling(!!options?.onProgress), import('./check/index.js')]);
+    return tooling.run(() => checkSource(files, tooling, options));
   }
 
   /** Check a browser directory selection, retaining webkitRelativePath. */
@@ -374,7 +377,7 @@ export class AIX {
     const tooling = await loadTooling();
     const buildId = options?.buildId ?? generateBuildId();
     const optimize = options?.optimize === false ? undefined : options?.optimize;
-    const result = tooling.pack_aix(files, buildId, options?.engine, optimize, options?.agentId);
+    const result = await tooling.run(() => tooling.pack_aix(files, buildId, options?.engine, optimize, options?.agentId));
     return packResult(result);
   }
 
@@ -392,7 +395,7 @@ export class AIX {
     if (options?.onProgressiveAsset || options?.signal) {
       return stagedPack(files, options, true);
     }
-    const tooling = await loadTooling();
+    const tooling = await loadTooling(!!options?.onProgress);
     const buildId = options?.buildId ?? generateBuildId();
     const optimize = options?.optimize === false ? undefined : options?.optimize;
     const result = options?.onProgress
@@ -404,7 +407,7 @@ export class AIX {
           options.onProgress,
           options.agentId,
         )
-      : getPackFromSource(tooling)(files, buildId, options?.engine, optimize, options?.agentId);
+      : await tooling.run(() => getPackFromSource(tooling)(files, buildId, options?.engine, optimize, options?.agentId));
     return packResult(result);
   }
 
@@ -424,7 +427,7 @@ export class AIX {
     const buffer = data instanceof Uint8Array
       ? data
       : new Uint8Array(await data.arrayBuffer());
-    const result = tooling.optimize_aix(buffer, options);
+    const result = await tooling.run(() => tooling.optimize_aix(buffer, options));
     return packResult(result);
   }
 
@@ -577,7 +580,7 @@ async function openPackSession(
     }
   }
   if (!worker) {
-    const tooling = await loadTooling();
+    const tooling = await loadTooling(true);
     signal.throwIfAborted();
     const session = new tooling.ProgressivePackWasm(files, fromSource, engine);
     try {

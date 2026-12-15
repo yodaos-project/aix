@@ -50,7 +50,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run native unit tests
-        run: cargo test -p aiui-aix -p aiui-aix-pack
+        run: cargo test -p aiui-aix
 
   rust-coverage:
     name: Rust Coverage
@@ -84,9 +84,6 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov@0.8.7
-
-      - name: Install matching WASM test runner
-        run: cargo install wasm-bindgen-cli --version 0.2.126 --locked
 
       - name: Collect Rust coverage
         run: bash scripts/coverage-rust.sh
@@ -134,8 +131,8 @@ jobs:
 
       - name: Check WASM target
         run: |
-          cargo check -p aiui-aix-web --target wasm32-unknown-unknown
-          cargo check -p aiui-aix-web --no-default-features --target wasm32-unknown-unknown
+          cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
+          cargo check -p aiui-aix --no-default-features
 
   npm-cli:
     name: npm CLI Build
@@ -161,6 +158,25 @@ jobs:
           cache-dependency-path: |
             packages/cli/package-lock.json
             crates/aix-web/package-lock.json
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Test MoonBit engine
+        working-directory: crates/aix-pack/engine
+        run: moon test --target js --frozen --deny-warn
+
+      - name: Test MoonBit Wasm codecs
+        working-directory: crates/aix-pack/moonbit
+        run: |
+          moon update
+          moon test --target wasm --deny-warn
+
+      - name: Install Web SDK dependencies
+        working-directory: crates/aix-web
+        run: npm ci
 
       - name: Install wasm-pack
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
@@ -203,10 +219,6 @@ jobs:
       - name: Smoke test
         working-directory: packages/cli
         run: node dist/cli.js --help
-
-      - name: Install Web SDK dependencies
-        working-directory: crates/aix-web
-        run: npm ci
 
       - name: Build Web SDK
         working-directory: crates/aix-web

@@ -29,7 +29,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 async function main() {
-  const dist = path.resolve(__dirname, '../dist');
+  const dist = process.env.AIX_WEB_DIST ? path.resolve(process.env.AIX_WEB_DIST) : path.resolve(__dirname, '../dist');
   const inkDist = process.env.INK_WEB_DIST && path.resolve(process.env.INK_WEB_DIST);
   const requests = [];
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aix-studio-upload-'));
