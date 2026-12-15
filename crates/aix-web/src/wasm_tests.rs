@@ -163,7 +163,7 @@ fn progressive_pack_surfaces_input_and_callback_errors() {
 fn files() -> Vec<InputFile> {
     vec![
         InputFile::new("app.json", br#"{"pages":["home"],"widgets":[{"path":"card","family":"1x1"}],"window":{"navigationBarTitleText":"Example"}}"#),
-        InputFile::new("home.ink", b"<script def>{\"schema\":{\"data\":{\"type\":\"object\"}}}</script><page><view /></page>"),
+        InputFile::new("home.ink", br#"<script def>{"description":"Home","schema":{"data":{"type":"object"}}}</script><page><view /></page>"#),
         InputFile::new("card.ink", b"<script def>{\"widget\":{\"family\":\"1x1\"}}</script><widget><view /></widget>"),
         InputFile::new("app.en-US.json", br#"{"widgets":{"card":{"displayName":"Clock"}}}"#),
     ]

@@ -53,6 +53,8 @@ aix check ./my-agent
 aix check ./my-agent --format json
 ```
 
+`app.json` 中声明的每个页面都要在 `.ink` 的 `<script def>` 块或多文件页面的 `.json` 中填写 `description` 和 `navigationBarTitleText` 中的至少一项。值必须是包含非空白字符的字符串。缺失、`null`、空字符串和纯空白都不算有效值。两项都无效时会报 `AIX050`。应用标题不能代替页面配置。
+
 文本模式在 stderr 展示扫描文件、加载检查器、源码与 Schema 校验及诊断收集等阶段，终端中显示动态进度。加载 CLI 命令模块之前即显示启动状态，后续阶段在同一进度行覆盖它。最终清单逐项保留 JSON/文本、App/Page/Widget/组件结构、JS/TS 语法、权限及 Page JSON Schema 五项检查的结果，并显示实际检查数量和诊断数量。每项分别标明通过、警告、失败或跳过；无适用输入或被无效输入阻断的检查会注明跳过原因。检查在 Worker 中运行，源码分析期间进度仍会刷新。`--format json` 不输出进度，stdout 保持为结构化诊断。
 
 JS/TS 语法检查覆盖 `.ts`、`.mts`、`.cts` 和 Ink `<script lang="ts">` 块，并保留原始文件行列。暂不进行 TypeScript 语义检查、导入解析或编译选项校验，不加载类型环境，也不执行或编译项目代码。

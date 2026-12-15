@@ -33,7 +33,7 @@ test('checks adjacent Ink scripts independently', {
 });
 test('uses shared SFC attributes and preserves diagnostic spans', {
   'app.json': '{"pages":["pages/home"]}',
-  'pages/home.ink': '<!-- 😀 > <script def>{invalid}</script> -->\n<page><view /></page>\n<script setup data-note="example def text >" lang = \'ts\'>\nconst value: number = ;\n</script>',
+  'pages/home.ink': '<!-- 😀 > <script def>{invalid}</script> -->\n<script def>{"description":"Home"}</script><page><view /></page>\n<script setup data-note="example def text >" lang = \'ts\'>\nconst value: number = ;\n</script>',
 }, (report) => {
   assert.equal(report.diagnostics.length, 1);
   const diagnostic = report.diagnostics[0];
@@ -66,12 +66,32 @@ test('validates JSON syntax', {
 test('checks Page entry structure', {
   'app.json': '{"pages":["missing"]}',
 }, hasCode('AIX016'));
+test('requires a non-blank description or navigationBarTitleText on every Page', {
+  'app.json': '{"pages":["home","detail","empty","card","search"],"window":{"navigationBarTitleText":"App"}}',
+  'home.ink': '<page><view /></page>',
+  'detail.json': '{"description":null,"navigationBarTitleText":""}',
+  'detail.wxml': '<view />',
+  'empty.ink': '<script def>{"description":"  "}</script><page><view /></page>',
+  'card.ink': '<script def>{"navigationBarTitleText":"Card"}</script><page><view /></page>',
+  'search.json': '{"description":"Search"}',
+  'search.wxml': '<view />',
+}, (report) => {
+  assert.deepEqual(report.diagnostics.map(({ code, severity, path }) => [code, severity, path]), [
+    ['AIX050', 'error', 'detail.json'],
+    ['AIX050', 'error', 'empty.ink'],
+    ['AIX050', 'error', 'home.ink'],
+  ]);
+}, (checks) => {
+  const structure = checks.find((check) => check.id === 'structure');
+  assert.equal(structure.status, 'failed');
+  assert.equal(structure.errors, 3);
+});
 test('checks the default Page path and both forms of Page target declaration', {
   'app.json': '{"pages":["home","detail","card"],"entryPagePath":"other"}',
-  'home.ink': '<script def>{"target":"_widget"}</script><page><view /></page>',
-  'detail.json': '{"target":false}',
+  'home.ink': '<script def>{"description":"Home","target":"_widget"}</script><page><view /></page>',
+  'detail.json': '{"navigationBarTitleText":"Detail","target":false}',
   'detail.wxml': '<view />',
-  'card.ink': '<script def>{"target":"_inline"}</script><page><view /></page>',
+  'card.ink': '<script def>{"description":"Card","target":"_inline"}</script><page><view /></page>',
 }, (report) => {
   assert.deepEqual(report.diagnostics.map(({ code, path }) => [code, path]), [
     ['AIX048', 'app.json'], ['AIX049', 'detail.json'], ['AIX049', 'home.ink'],
@@ -79,7 +99,7 @@ test('checks the default Page path and both forms of Page target declaration', {
 });
 test('checks traditional Page markup in the shared engine', {
   'app.json': '{"pages":["home"]}',
-  'home.json': '{}',
+  'home.json': '{"description":"Home"}',
   'home.wxml': '<view',
 }, hasCode('AIX036'), (checks) => {
   assert.equal(checks.find((check) => check.id === 'structure').status, 'failed');
@@ -87,7 +107,7 @@ test('checks traditional Page markup in the shared engine', {
 });
 test('shares schema permission and syntax diagnostics', {
   'app.json': '{"pages":["pages/home"]}',
-  'pages/home.ink': '<script def>{"schema":{"data":{"properties":{"count":{"type":"invalid"}}}}}</script><page><view /></page><script lang="ts">const count: number = "bad"; navigator.geolocation.getCurrentPosition(() => {});</script>',
+  'pages/home.ink': '<script def>{"description":"Home","schema":{"data":{"properties":{"count":{"type":"invalid"}}}}}</script><page><view /></page><script lang="ts">const count: number = "bad"; navigator.geolocation.getCurrentPosition(() => {});</script>',
   'broken.js': 'const value = ;',
 }, (report) => {
   for (const code of ['AIX027', 'AIX029', 'AIX047']) hasCode(code)(report);
@@ -95,11 +115,11 @@ test('shares schema permission and syntax diagnostics', {
 });
 test('validates nested schema keywords patterns and local references', {
   'app.json': '{"pages":["home"]}',
-  'home.ink': '<script def>{"schema":{"data":{"type":"object","properties":{"count":{"$ref":"#/$defs/count"}},"$defs":{"count":{"type":"integer","minimum":0}}}}}</script><page><view /></page>',
+  'home.ink': '<script def>{"description":"Home","schema":{"data":{"type":"object","properties":{"count":{"$ref":"#/$defs/count"}},"$defs":{"count":{"type":"integer","minimum":0}}}}}</script><page><view /></page>',
 });
 test('rejects unresolved external schema references without fetching', {
   'app.json': '{"pages":["home"]}',
-  'home.ink': '<script def>{"schema":{"data":{"$ref":"https://example.invalid/schema"}}}</script><page><view /></page>',
+  'home.ink': '<script def>{"description":"Home","schema":{"data":{"$ref":"https://example.invalid/schema"}}}</script><page><view /></page>',
 }, hasCode('AIX047'));
 test('keeps warning-only reports successful', {
   'main.ts': 'fetch("https://example.com");',
@@ -110,7 +130,7 @@ test('keeps warning-only reports successful', {
 });
 test('lists each completed check with its actual work count', {
   'app.json': '{"pages":["home"]}',
-  'home.ink': '<script def>{"schema":{"data":{"type":"object"}}}</script><page><view /></page><script lang="ts">const count: number = "unchecked";</script>',
+  'home.ink': '<script def>{"description":"Home","schema":{"data":{"type":"object"}}}</script><page><view /></page><script lang="ts">const count: number = "unchecked";</script>',
 }, undefined, (checks) => {
   assert.equal(checks.length, 5);
   assert(checks.every((check) => check.status === 'passed'), JSON.stringify(checks));
@@ -130,7 +150,7 @@ test('does not pass source checks blocked by invalid app metadata', {
 });
 test('keeps successful checks alongside schema and permission issues', {
   'app.json': '{"pages":["home"]}',
-  'home.ink': '<script def>{"schema":{"data":{"type":"invalid"}}}</script><page><view /></page><script lang="ts">const count: number = "unchecked"; fetch("https://example.com");</script>',
+  'home.ink': '<script def>{"description":"Home","schema":{"data":{"type":"invalid"}}}</script><page><view /></page><script lang="ts">const count: number = "unchecked"; fetch("https://example.com");</script>',
 }, hasCode('AIX047'), (checks) => {
   for (const id of ['json', 'structure', 'syntax']) assert.equal(checks.find((check) => check.id === id).status, 'passed', id);
   assert.equal(checks.find((check) => check.id === 'schemas').status, 'failed');
