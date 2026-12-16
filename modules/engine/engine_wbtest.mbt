@@ -31,6 +31,26 @@ test "JSON numbers must stay finite even when a later key overwrites them" {
 }
 
 ///|
+test "JSON escapes distinguish UTF-16 pairs from literal backslashes" {
+  for
+    invalid in [
+      "\\ud800",
+      "\\uDfff",
+      "\\uD800\\u0041",
+      "\\uDBFF\\uDBFF",
+      "\\\\" + "\\uD800",
+    ] {
+    assert_false(parse("\"" + invalid + "\"").defined())
+  }
+  for
+    valid in [
+      "\\ud800\\uDC00", "\\uDBFF\\uDfff", "\\\\uDC00", "\\u005CuD800", "😀",
+    ] {
+    assert_true(parse("\"" + valid + "\"").defined())
+  }
+}
+
+///|
 test "Progressive profile identity is independent of object insertion order" {
   assert_eq(
     canonical(parse("{\"z\":[1,2],\"a\":{\"b\":1,\"a\":2}}")),

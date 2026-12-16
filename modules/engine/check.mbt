@@ -135,9 +135,10 @@ fn Check::ink(c : Check, p : String, kind : String) -> Js {
   } else if defs != 1 {
     c.issue(p, "AIX013", "Expected exactly one <script def> block")
   } else {
-    value = parse(body)
+    let role = if kind == "page" { Page } else { Plain }
+    value = parse(body, role~)
     if !value.defined() {
-      let err = json_error(c.host, body)
+      let err = json_error(c.host, body, role~)
       c.issue(
         p,
         "AIX014",
@@ -657,7 +658,8 @@ pub fn check(host : Js, inputs : Js) -> Js {
   }
   let mut app_found = false
   let mut count = 0
-  for f in collect(host, inputs, true) {
+  let files = collect(host, inputs, true)
+  for f in files {
     let p = f.path
     if p == "app.json" {
       app_found = true
@@ -676,24 +678,19 @@ pub fn check(host : Js, inputs : Js) -> Js {
     }
     let text = source.str()
     c.texts[p] = text
-    if p.has_suffix(".json") {
-      let value = parse(text)
-      if !value.defined() {
-        let error = json_error(host, text)
-        c.issue(
-          p,
-          "AIX001",
-          "Invalid JSON: " + error.get("message").str(),
-          at=error.get("offset").int(),
-        )
-      } else {
-        c.configs[p] = value
-      }
+    if p == "app.json" {
+      c.read_config(p, text, App)
     } else if p.has_suffix(".ink") {
       c.blocks[p] = host.call("blocks", [source]).items()
     }
   }
   let app = c.config("app.json")
+  let pages = page_metadata(app, files)
+  for path, text in c.texts {
+    if path != "app.json" && path.has_suffix(".json") {
+      c.read_config(path, text, if pages.contains(path) { Page } else { Plain })
+    }
+  }
   if !app_found {
     c.issue("app.json", "AIX003", "app.json is required")
   } else if app.defined() && !app.is_obj() {
@@ -731,4 +728,25 @@ pub fn check(host : Js, inputs : Js) -> Js {
     ("diagnostics", unique_diagnostics(array_js(c.diagnostics))),
   ])
   object([("report", report), ("coverage", coverage)])
+}
+
+///|
+fn Check::read_config(
+  c : Check,
+  path : String,
+  text : String,
+  role : JsonRole,
+) -> Unit {
+  let value = parse(text, role~)
+  if value.defined() {
+    c.configs[path] = value
+  } else {
+    let error = json_error(c.host, text, role~)
+    c.issue(
+      path,
+      "AIX001",
+      "Invalid JSON: " + error.get("message").str(),
+      at=error.get("offset").int(),
+    )
+  }
 }

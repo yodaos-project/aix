@@ -151,6 +151,35 @@ test('accepts large finite limits and numeric strings', {
   ...numericPage('1e308'),
   'values.json': '{"str":"1e400","max":1.7976931348623157e308,"small":1e-400}',
 });
+test('rejects unpaired surrogate escapes in keys, values and Page definitions', {
+  'app.json': '{"pages":["high","low"]}',
+  'high.ink': '<script def>{"description":"\\uD800"}</script><page><view/></page>',
+  'low.ink': '<script def>{"description":"\\udc00"}</script><page><view/></page>',
+  'key.json': '{"\\uDBFF":true}',
+  'overwritten.json': '{"x":["\\udfff"],"x":null}',
+}, ({diagnostics}) => {
+  assert.deepEqual(diagnostics.map(d => [d.path, d.code, d.column]), [
+    ['high.ink', 'AIX014', 35], ['key.json', 'AIX001', 9],
+    ['low.ink', 'AIX014', 34], ['overwritten.json', 'AIX001', 13],
+  ]);
+});
+test('accepts paired surrogates, literal backslashes and escapes in executable scripts', {
+  'app.json': '{"pages":["home"]}',
+  'home.ink': '<script def>{"description":"\\uD83D\\ude00"}</script><page><view/></page><script>let s="\\uD800"</script>',
+  'values.json': '{"\\\\uDC00":"\\\\uD800","emoji":"😀","repeated":1,"repeated":2}',
+});
+test('checks reader nesting limits and duplicate typed Page fields', {
+  'app.json': '{"pages":["home","other"]}',
+  'home.ink': '<script def>{"description":"one","descripti\\u006fn":"two"}</script><page><view/></page>',
+  'other.json': '{"description":"Page","schema":{"data":{},"data":true}}',
+  'other.wxml': '<view/>',
+  'deep.json': '['.repeat(128) + ']'.repeat(128),
+  'valid.json': '['.repeat(127) + JSON.stringify('['.repeat(128)) + ']'.repeat(127),
+}, ({diagnostics}) => {
+  assert.deepEqual(diagnostics.map(d => [d.path, d.code]), [
+    ['deep.json', 'AIX001'], ['home.ink', 'AIX014'], ['other.json', 'AIX001'],
+  ]);
+});
 const nodeId = 'https://example.invalid/node';
 const resources = {$defs: {node: {$id: nodeId, $dynamicAnchor: 'node', type: 'string'}}};
 test('resolves 2020-12 dynamic references within the same document', schemaPages({

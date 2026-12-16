@@ -63,7 +63,12 @@ fn engine_range(
 }
 
 ///|
-fn prepare(host : Js, f : File, opts : Js) -> (File, String, Bool) {
+fn prepare(
+  host : Js,
+  f : File,
+  opts : Js,
+  pages : Map[String, Bool],
+) -> (File, String, Bool) {
   let mut result = f.data
   let mut converted = false
   let mut status = "skipped"
@@ -79,15 +84,14 @@ fn prepare(host : Js, f : File, opts : Js) -> (File, String, Bool) {
       status = "unchanged"
     }
     if f.kind == 1 {
-      let json = parse(text)
-      if !json.defined() {
-        fail(
-          "Invalid JSON in " +
-          f.path +
-          ": " +
-          json_error(host, text).get("message").str(),
-        )
+      let role = if f.path == "app.json" {
+        App
+      } else if pages.contains(f.path) {
+        Page
+      } else {
+        Plain
       }
+      require_json(host, text, f.path, role)
       if opts.get("json").yes() {
         let minified = encode(compact_json(text))
         if minified.length() < result.length() {
@@ -95,16 +99,13 @@ fn prepare(host : Js, f : File, opts : Js) -> (File, String, Bool) {
           status = "optimized"
         }
       }
-    } else if f.kind == 3 && may_overflow(text) {
-      // Packing and re-optimization can run without a source check. Inspect
-      // only definition blocks, since executable JS can contain Infinity.
+    } else if f.kind == 3 {
+      // Packing and re-optimization can both run without a source check.
+      let role = if pages.contains(f.path) { Page } else { Plain }
       for block in host.call("blocks", [js(text)]).items() {
         if block.get("0").str() == "script" &&
-          block.get("1").get("def").defined() &&
-          overflow_offset(block.get("2").str()) >= 0 {
-          fail(
-            "Invalid <script def> JSON in " + f.path + ": number out of range",
-          )
+          block.get("1").get("def").defined() {
+          require_json(host, block.get("2").str(), f.path, role)
         }
       }
     } else if f.kind == 2 {
@@ -161,6 +162,30 @@ fn hash(host : Js, data : Bytes) -> String {
 }
 
 ///|
+fn require_json(
+  host : Js,
+  text : String,
+  path : String,
+  role : JsonRole,
+) -> Unit {
+  if !parse(text, role~).defined() {
+    let label = if path.has_suffix(".ink") {
+      "<script def> JSON"
+    } else {
+      "JSON"
+    }
+    fail(
+      "Invalid " +
+      label +
+      " in " +
+      path +
+      ": " +
+      json_error(host, text, role~).get("message").str(),
+    )
+  }
+}
+
+///|
 fn pack_files(host : Js, files : Array[File], options : Js, reports : Js) -> Js {
   let build = options.get("id").str()
   let agent = options.get("agent")
@@ -178,6 +203,7 @@ fn pack_files(host : Js, files : Array[File], options : Js, reports : Js) -> Js 
   }
   stage(cb, "resolving_engine")
   let (app, engine) = engine_range(host, files, options.get("engine"))
+  let pages = page_metadata(app, files)
   if agent.present() && !host.call("valid_agent_id", [agent]).yes() {
     fail("Invalid AIX manifest agent_id")
   }
@@ -196,6 +222,7 @@ fn pack_files(host : Js, files : Array[File], options : Js, reports : Js) -> Js 
       host,
       f,
       options.get("optimize"),
+      pages,
     )
     let size = prepared.data.length()
     let delta = (f.data.length() - size).max(0)

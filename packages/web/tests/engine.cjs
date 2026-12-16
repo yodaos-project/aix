@@ -88,6 +88,42 @@ async function contract({ images, seed }, api) {
   throws(() => api.prepare_aix_check(null), /array/);
   throws(() => api.pack_aix([app, raw('x.json', '{')], 'id'), /Invalid JSON/);
   throws(() => api.pack_aix([app, raw('x.json', '[1e400]')], 'id'), /x.json.*number out of range/);
+  const pageFiles = (description) => [
+    raw('app.json', '{"pages":["home"]}'),
+    raw('home.ink', '<script def>{"description":"' + description +
+      '","schema":{"data":{}}}</script><page><view/></page><script>let s="\\uD800"</script>'),
+  ];
+  for (const invalid of ['\\uD800', '\\udc00', '\\uDBFF\\u0041']) {
+    throws(() => api.pack_aix_from_source(pageFiles(invalid), 'id'), /home\.ink.*surrogate/);
+    throws(() => api.pack_aix([app, raw('x.json', '["' + invalid + '"]')], 'id'), /x\.json.*surrogate/);
+  }
+  for (const [source, description] of [['\\uD83D\\uDE00', '😀'], ['\\\\uD800', '\\uD800']]) {
+    const inputs = pageFiles(source);
+    assert(!api.check_aix_from_source(inputs).diagnostics.length, 'valid Unicode rejected');
+    const archive = api.pack_aix_from_source(inputs, 'id');
+    const read = new api.AixReaderWasm(archive.data);
+    try {
+      const { diagnostics, pages, tools } = read.resolve_metadata();
+      assert(!diagnostics.length && pages[0].description === description, 'Page text changed');
+      assert(tools[0].function.description === description, 'tool text changed');
+    } finally {
+      read.free();
+      archive.free();
+    }
+  }
+  throws(() => api.pack_aix([app, raw('deep.json', '['.repeat(128) + ']'.repeat(128))], 'id'),
+    /deep\.json.*recursion limit/);
+  throws(() => api.pack_aix_from_source(pageFiles('a","descripti\\u006fn":"b'), 'id'),
+    /home\.ink.*duplicate field description/);
+  throws(() => api.pack_aix([raw('app.json', '{"pages":[],"p\\u0061ges":[]}')], 'id'),
+    /app\.json.*duplicate field pages/);
+  const duplicate = raw('home.json', '{"description":"old","description":"latest"}');
+  throws(() => api.pack_aix([raw('app.json', '{"pages":["home"]}'), duplicate], 'id'),
+    /home\.json.*duplicate field description/);
+  // The reader selects home.ink here. Its companion file is plain JSON.
+  const companion = [...pageFiles('Home'), duplicate];
+  assert(!api.check_aix_from_source(companion).diagnostics.length, 'checked the wrong Page config');
+  api.pack_aix(companion, 'id').free();
   const numericPage = (limit) => [
     raw('app.json', '{"pages":["home"]}'),
     raw('home.ink', '<script def>{"description":"1e400","schema":{"data":{"type":"number","minimum":' +
