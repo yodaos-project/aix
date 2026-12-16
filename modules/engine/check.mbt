@@ -44,6 +44,16 @@ fn Check::config(c : Check, p : String) -> Js {
 }
 
 ///|
+fn Check::definition(c : Check, p : String) -> (String, Int32) {
+  for block in c.blocks.get(p).unwrap_or([]) {
+    if block.get("0").str() == "script" && block.get("1").get("def").defined() {
+      return (block.get("2").str(), block.get("3").int())
+    }
+  }
+  (c.text(p), 0)
+}
+
+///|
 fn Check::issue(
   c : Check,
   p : String,
@@ -57,15 +67,8 @@ fn Check::issue(
   let offset = if at >= 0 {
     at
   } else if pointer != "" {
-    let mut body = text
-    let mut base = 0
-    for block in c.blocks.get(p).unwrap_or([]) {
-      if block.get("0").str() == "script" && block.get("1").get("def").defined() {
-        body = block.get("2").str()
-        base = code_units(text, block.get("3").int())
-        break
-      }
-    }
+    let (body, start) = c.definition(p)
+    let base = if start == 0 { 0 } else { code_units(text, start) }
     base + c.host.call("jsonOffset", [js(body), js(pointer)]).int()
   } else if field == "" {
     0
@@ -327,7 +330,8 @@ fn Check::page(c : Check, path : String) -> Unit {
   let data = schema.get("data")
   if data.present() {
     c.schemas += 1
-    let error = c.host.call("schema", [data])
+    let (body, _) = c.definition(p)
+    let error = c.host.call("schema", [data, js(body)])
     if error.defined() {
       let pointer = error.get("path").str()
       c.issue(
@@ -688,7 +692,7 @@ pub fn check(host : Js, inputs : Js) -> Js {
   let pages = page_metadata(app, files)
   for path, text in c.texts {
     if path != "app.json" && path.has_suffix(".json") {
-      c.read_config(path, text, if pages.contains(path) { Page } else { Plain })
+      c.read_config(path, text, json_role(path, pages))
     }
   }
   if !app_found {

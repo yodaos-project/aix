@@ -96,7 +96,36 @@ function finiteValue(_key, value) {
   return value;
 }
 
-export function schema(data) {
+// Older drafts require unique enum values. When JS rounding makes two
+// values look equal, repeat the meta-schema check with exact decimal
+// identities. Keep numbers distinct from strings, even in nested values.
+// Only the temporary enum arrays use IDs. Compilation uses the real schema.
+function exactEnums(source, data) {
+  const ids = new Map();
+  const tokens = /"(?:[^"\\]|\\.)*"|(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g;
+  const encoded = source.replace(tokens, (token, sign, whole, fraction = '', exponent = '0') => {
+    if (token[0] === '"') return token;
+    const digits = (whole + fraction).replace(/^0+/, '');
+    if (!digits) return '0';
+    const significant = digits.replace(/0+$/, '');
+    const power = BigInt(exponent) + BigInt(digits.length - significant.length - fraction.length);
+    const key = sign + significant + 'e' + power;
+    if (!ids.has(key)) ids.set(key, ids.size + 1);
+    return String(ids.get(key));
+  });
+  function restore(view, original) {
+    if (original === null || typeof original !== 'object') return original;
+    for (const key of Object.keys(original)) {
+      if (key !== 'enum' || !Array.isArray(original[key])) {
+        view[key] = restore(view[key], original[key]);
+      }
+    }
+    return view;
+  }
+  return restore(JSON.parse(encoded).schema.data, data);
+}
+
+export function schema(data, source) {
   // Even callers outside the source parser must not cache Infinity as null.
   let key;
   try {
@@ -104,23 +133,28 @@ export function schema(data) {
   } catch (error) {
     return { path: '', message: error.message };
   }
-  if (valid.has(key)) {
-    valid.delete(key);
-    valid.set(key, true);
-    return;
-  }
   const dialect = data.$schema;
   const Validator =
     dialect === undefined
       ? Ajv2020
       : typeof dialect === 'string' && drafts.get(dialect.replace(/#$/, ''));
   if (!Validator) return { path: '/$schema', message: 'Unknown JSON Schema dialect' };
+  const checkEnums = source && (Validator === Ajv || Validator === Ajv04);
+  if (checkEnums) key = 'source:' + source;
+  if (valid.has(key)) {
+    valid.delete(key);
+    valid.set(key, true);
+    return;
+  }
   let ajv = validators.get(Validator);
   if (!ajv) {
     ajv = new Validator({
       strict: false,
       logger: false,
       validateFormats: false,
+      // Validate explicitly below so compilation cannot repeat the
+      // uniqueness check on a rounded JS copy.
+      validateSchema: false,
       addUsedSchema: false,
     });
     if (Validator === Ajv) ajv.addMetaSchema(draft06);
@@ -128,8 +162,15 @@ export function schema(data) {
     validators.set(Validator, ajv);
   }
   try {
-    if (!ajv.validateSchema(data))
-      return { path: ajv.errors[0].instancePath, message: ajv.errorsText() };
+    if (!ajv.validateSchema(data)) {
+      // Tuple schemas can report another branch of anyOf before the enum.
+      const retry = checkEnums && ajv.errors.some(
+        error => error.keyword === 'uniqueItems' && error.instancePath.endsWith('/enum'),
+      );
+      if (!retry || !ajv.validateSchema(exactEnums(source, data))) {
+        return { path: ajv.errors[0].instancePath, message: ajv.errorsText() };
+      }
+    }
     if (!structuralOnly(data)) {
       try {
         ajv.compile(data);

@@ -180,6 +180,64 @@ test('checks reader nesting limits and duplicate typed Page fields', {
     ['deep.json', 'AIX001'], ['home.ink', 'AIX014'], ['other.json', 'AIX001'],
   ]);
 });
+test('selects Page metadata by exact archive path even with an uppercase Ink suffix', {
+  'app.json': '{"pages":["home"]}',
+  'home.INK': '<page><view/></page>',
+  'home.json': '{"description":"old","description":"new"}',
+  'home.wxml': '<view/>',
+}, ({diagnostics}) => {
+  assert.deepEqual(diagnostics.map(d => [d.path, d.code]), [['home.json', 'AIX001']]);
+});
+test('rejects repeated fields in each typed Widget, window and locale object', {
+  'app.json': '{"pages":[],"widgets":[{"path":"card","family":"1x2","f\\u0061mily":"1x1"}]}',
+  'card.ink': '<script def>{"widget":{"family":"1x1"}}</script><widget><view/></widget>',
+  'app.en.json': '{"widgets":{"card":{"description":"old","description":"new"}}}',
+  'app.fr.json': '{"widgets":{"card":{"displayName":"A","displayName":"B"}}}',
+}, ({diagnostics}) => {
+  assert.deepEqual(diagnostics.map(d => [d.path, d.code, d.message.split(' ').pop()]), [
+    ['app.en.json', 'AIX001', 'description'], ['app.fr.json', 'AIX001', 'displayName'],
+    ['app.json', 'AIX001', 'family'],
+  ]);
+});
+test('rejects a repeated window title', {
+  'app.json': '{"pages":[],"window":{"navigationBarTitleText":"old","navigationBarTitleText":"new"}}',
+}, hasCode('AIX001'));
+test('isolates sibling Widget fields and preserves arbitrary JSON map keys', {
+  'app.json': '{"pages":[],"widgets":[{"path":"a","family":"1x1"},{"path":"b","family":"1x1"}]}',
+  'a.ink': '<script def>{"widget":{"family":"1x1"}}</script><widget><view/></widget>',
+  'b.ink': '<script def>{"widget":{"family":"1x1"}}</script><widget><view/></widget>',
+  'app.en.json': '{"widgets":{"a":{"displayName":"A"},"b":{"displayName":"B"}}}',
+  'misc.json': '{"widgets":{"a":{"description":"old","description":"new"}}}',
+});
+test('matches the reader on both sides of the finite f64 boundary', {
+  ...numericPage('1.7976931348623158e308'),
+  'negative.json': '[-17976931348623158E+292]',
+  'accepted.json': '[1.7976931348623157e308,-1.7976931348623157e308,1.79769313486231581e308]',
+}, ({diagnostics}) => {
+  assert.deepEqual(diagnostics.map(d => [d.path, d.code]), [
+    ['home.ink', 'AIX014'], ['negative.json', 'AIX001'],
+  ]);
+});
+for (const draft of ['04', '06', '07']) {
+  const page = values => '{"description":"Home","schema":{"data":{"$schema":"http://json-schema.org/draft-' +
+    draft + '/schema#","items":[{"enum":[18446744073709551614,18446744073709551615]}],' +
+    '"properties":{"id":{"enum":[' + values + ']}}}}}';
+  // These two documents round to the same JS values and run in one session.
+  for (const duplicate of [false, true]) {
+    const next = duplicate ? '9007199254740992' : '9007199254740993';
+    const data = page('9007199254740992,' + next + ',"9007199254740992",' +
+      '{"id":-9007199254740992},{"id":-9007199254740993}');
+    test('draft ' + draft + (duplicate ? ' rejects equal large integers' : ' preserves distinct large integers'), {
+      'app.json': '{"pages":["home","card"]}',
+      'home.ink': '<script def>' + data + '</script><page><view/></page>',
+      'card.json': data,
+      'card.wxml': '<view/>',
+    }, ({diagnostics}) => {
+      assert.deepEqual(diagnostics.map(d => [d.path, d.code]),
+        duplicate ? [['card.json', 'AIX047'], ['home.ink', 'AIX047']] : []);
+    });
+  }
+}
 const nodeId = 'https://example.invalid/node';
 const resources = {$defs: {node: {$id: nodeId, $dynamicAnchor: 'node', type: 'string'}}};
 test('resolves 2020-12 dynamic references within the same document', schemaPages({

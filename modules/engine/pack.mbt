@@ -84,14 +84,7 @@ fn prepare(
       status = "unchanged"
     }
     if f.kind == 1 {
-      let role = if f.path == "app.json" {
-        App
-      } else if pages.contains(f.path) {
-        Page
-      } else {
-        Plain
-      }
-      require_json(host, text, f.path, role)
+      require_json(host, text, f.path, json_role(f.path, pages))
       if opts.get("json").yes() {
         let minified = encode(compact_json(text))
         if minified.length() < result.length() {

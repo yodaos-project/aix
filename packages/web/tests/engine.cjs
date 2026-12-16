@@ -123,23 +123,81 @@ async function contract({ images, seed }, api) {
   // The reader selects home.ink here. Its companion file is plain JSON.
   const companion = [...pageFiles('Home'), duplicate];
   assert(!api.check_aix_from_source(companion).diagnostics.length, 'checked the wrong Page config');
-  api.pack_aix(companion, 'id').free();
+  const upper = raw('home.INK', '<page><view/></page>');
+  const wrongCase = [companion[0], upper, duplicate, raw('home.wxml', '<view/>')];
+  throws(() => api.pack_aix(wrongCase, 'id'), /home\.json.*duplicate field description/);
+  const both = [...pageFiles('a","description":"b'), upper];
+  assert(api.check_aix_from_source(both).diagnostics.some(d => d.code === 'AIX014'), 'missed home.ink');
+  throws(() => api.pack_aix(both, 'id'), /home\.ink.*duplicate field description/);
+  // Recreate a legacy package by changing the Ink filename in both ZIP
+  // headers. Optimization must select the JSON Page after that change.
+  const legacy = api.pack_aix([...companion, raw('home.wxml', '<view/>')], 'id');
+  try {
+    const archive = legacy.data.slice();
+    const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
+    let changed = 0;
+    for (let i = 0; i + 54 <= archive.length; i++) {
+      const sig = view.getUint32(i, true);
+      const name = sig === 0x04034b50 ? i + 30 : sig === 0x02014b50 ? i + 46 : 0;
+      if (name && text(archive.subarray(name, name + 8)) === 'home.ink') {
+        archive.set(encode('home.INK'), name);
+        changed++;
+      }
+    }
+    assert(changed === 2, 'legacy ZIP headers');
+    throws(() => api.optimize_aix(archive, {}), /home\.json.*duplicate field description/);
+  } finally {
+    legacy.free();
+  }
+  for (const [file, body, field] of [
+    ['app.json', '{"pages":[],"widgets":[{"family":"1x2","family":"1x1"}]}', 'family'],
+    ['app.json', '{"pages":[],"window":{"navigationBarTitleText":"A","navigationBarTitleText":"B"}}', 'navigationBarTitleText'],
+    ['app.en.json', '{"widgets":{"card":{"description":"A","description":"B"}}}', 'description'],
+  ]) {
+    const inputs = file === 'app.json' ? [raw(file, body)] : [app, raw(file, body)];
+    throws(() => api.pack_aix(inputs, 'id'), new RegExp('duplicate field ' + field));
+  }
+  const widgets = api.pack_aix([
+    raw('app.json', '{"pages":[],"window":{"navigationBarTitleText":"Clock"},"widgets":[{"path":"a","family":"1x1"},{"path":"b","family":"1x2"}]}'),
+    raw('app.en.json', '{"widgets":{"a":{"description":"A"},"b":{"description":"B"}}}'),
+    raw('a.ink', '<widget><view/></widget>'), raw('b.ink', '<widget><view/></widget>'),
+  ], 'id');
+  const widgetReader = new api.AixReaderWasm(widgets.data);
+  try {
+    assert(widgetReader.get_title() === 'Clock', 'window title lost');
+    assert(widgetReader.get_widgets('en').map(w => w.description).join() === 'A,B', 'localized Widgets lost');
+  } finally {
+    widgetReader.free();
+    widgets.free();
+  }
   const numericPage = (limit) => [
     raw('app.json', '{"pages":["home"]}'),
     raw('home.ink', '<script def>{"description":"1e400","schema":{"data":{"type":"number","minimum":' +
       limit + '}}}</script><page><view/></page>'),
   ];
-  throws(() => api.pack_aix_from_source(numericPage('-1e400'), 'id'), /home.ink.*number out of range/);
-  const good = api.pack_aix_from_source(numericPage('1e308'), 'id', '*', { json: true });
-  const reader = new api.AixReaderWasm(good.data);
-  try {
-    const metadata = reader.resolve_metadata();
-    assert(metadata.diagnostics.length === 0, 'reader rejected finite page metadata');
-    assert(metadata.pages[0].data_schema.minimum === 1e308, 'page limit lost in reader');
-    assert(metadata.tools[0].function.name === 'home', 'tool lost in reader');
-  } finally {
-    reader.free();
-    good.free();
+  for (const sign of ['', '-']) {
+    for (const n of ['1e400', '1.7976931348623158e308', '17976931348623158e292']) {
+      const inputs = numericPage(sign + n);
+      assert(api.check_aix_from_source(inputs).diagnostics.some(d => d.code === 'AIX014'), 'overflow ' + n);
+      throws(() => api.pack_aix_from_source(inputs, 'id'), /home.ink.*number out of range/);
+    }
+    for (const n of ['1e308', '1.7976931348623157e308', '1.79769313486231581e308']) {
+      const inputs = numericPage(sign + n);
+      assert(!api.check_aix_from_source(inputs).diagnostics.length, 'rejected ' + n);
+      const good = api.pack_aix_from_source(inputs, 'id', '*', { json: true });
+      const reader = new api.AixReaderWasm(good.data);
+      try {
+        const metadata = reader.resolve_metadata();
+        assert(metadata.diagnostics.length === 0, 'reader rejected finite page metadata');
+        const expected = n === '1e308' ? 1e308 : Number.MAX_VALUE;
+        assert(metadata.pages[0].data_schema.minimum === (sign ? -expected : expected), 'limit ' + n);
+        assert(metadata.tools[0].function.name === 'home', 'tool lost in reader');
+        assert(text(reader.read_file('home.ink')).includes(sign + n), 'numeric source changed');
+      } finally {
+        reader.free();
+        good.free();
+      }
+    }
   }
   throws(() => api.pack_aix([app, raw('x.ts', 'const a = ;')], 'id'), /x.ts/);
   throws(() => api.pack_aix([app, raw('x.png', encode('bad'))], 'id', '*', {}), /PNG/);

@@ -31,6 +31,44 @@ test "JSON numbers must stay finite even when a later key overwrites them" {
 }
 
 ///|
+test "reader boundary rounds the significand before applying the exponent" {
+  for sign in ["", "-"] {
+    for literal in ["1.7976931348623158e308", "17976931348623158E+292"] {
+      assert_false(parse(sign + literal).defined())
+    }
+    let text = "[" +
+      sign +
+      "1.79769313486231581e308," +
+      sign +
+      "1.7976931348623157e308]"
+    let parsed = parse(text)
+    assert_true(parsed.defined())
+    assert_eq(stringify(parsed.get("0")), stringify(parsed.get("1")))
+  }
+}
+
+///|
+test "field uniqueness follows object roles and resets on each array element" {
+  for key in ["path", "placement", "family", "description", "displayName"] {
+    let field = "\"" + key + "\":\"a\""
+    assert_false(
+      parse("{\"widgets\":[{" + field + "," + field + "}]}", role=App).defined(),
+    )
+    assert_true(
+      parse("{\"widgets\":[{" + field + "},{" + field + "}]}", role=App).defined(),
+    )
+  }
+  let map = "{\"description\":\"x\",\"description\":\"y\"}"
+  assert_true(parse("{\"schema\":{\"data\":" + map + "}}", role=Page).defined())
+  assert_true(
+    parse("{\"widgets\":{\"card\":" + map + "}}", role=Plain).defined(),
+  )
+  assert_false(
+    parse("{\"widgets\":{\"card\":" + map + "}}", role=Locale).defined(),
+  )
+}
+
+///|
 test "JSON escapes distinguish UTF-16 pairs from literal backslashes" {
   for
     invalid in [

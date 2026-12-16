@@ -7,7 +7,7 @@ export const libraries = {
   script,
   readMedia: (data) => use('media').readMedia(data),
   supportsPrefix: (range) => use('media').supportsPrefix(range),
-  schema: (data) => use('schema').schema(data),
+  schema: (data, source) => use('schema').schema(data, source),
   ignore(rules) {
     // ignore accepts inverted ranges as literals. Preserve AIX's glob validation.
     for (const line of rules.split(/\r?\n/)) {
