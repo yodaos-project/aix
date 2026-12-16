@@ -136,4 +136,4 @@ Install the `aix` command from npm:
 
 ## Web Support
 
-For JavaScript/TypeScript support and WASM, please use [aix-web](../aix-web).
+For JavaScript/TypeScript support and WASM, please use [the Web SDK](../../packages/web).

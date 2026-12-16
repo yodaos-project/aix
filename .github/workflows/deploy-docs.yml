@@ -28,12 +28,17 @@ jobs:
           cache: npm
           cache-dependency-path: |
             docs/package-lock.json
-            crates/aix-web/package-lock.json
+            packages/web/package-lock.json
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
       - name: Install wasm-pack
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
@@ -45,13 +50,13 @@ jobs:
         run: npm ci
         working-directory: docs
 
-      - name: Install aix-web dependencies
+      - name: Install Web SDK dependencies
         run: npm ci
-        working-directory: crates/aix-web
+        working-directory: packages/web
 
-      - name: Build aix-web package
+      - name: Build Web SDK
         run: npm run build
-        working-directory: crates/aix-web
+        working-directory: packages/web
 
       - name: Build docs
         run: npm run build

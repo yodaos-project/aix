@@ -1,10 +1,10 @@
-// Loads the wasm-bindgen engine. The wrapper is intentionally loaded via a
+// Loads the MoonBit engine and aiui-aix reader. The wrapper is intentionally loaded via a
 // dynamic require (never bundled) so its internal __dirname resolves the
 // sibling .wasm file, which esbuild would otherwise relocate.
 import path from 'node:path';
-import type { CheckEngine, CheckOptions, CheckReport } from '../../../crates/aix-web/ts/check/types';
+import type { CheckEngine, CheckOptions, CheckReport } from '../../web/ts/check/types';
 
-export type { CheckDiagnostic, CheckOptions, CheckProgressEvent, CheckReport, CheckResult } from '../../../crates/aix-web/ts/check/types';
+export type { CheckDiagnostic, CheckOptions, CheckProgressEvent, CheckReport, CheckResult } from '../../web/ts/check/types';
 
 type WasmEngine = CheckEngine & {
   collect_aix_source: (files: AixInputFile[]) => { path: string; data: number[] }[];

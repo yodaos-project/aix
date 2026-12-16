@@ -58,6 +58,31 @@ test('pack uses its default output and prints warnings without failing', (t) => 
   assert(fs.existsSync(path.join(f.root, 'bundle.aix')));
 });
 
+test('pack rejects an overflowing Page limit before writing an unreadable package', (t) => {
+  const f = fixture(t);
+  const project = f.project();
+  const output = path.join(f.root, 'rejected.aix');
+  f.write('agent/pages/home.ink',
+    '<script def>{"description":"Home","schema":{"data":{"type":"number","minimum":1e400}}}</script><page/>');
+  fails(f.run(['pack', project, '-o', output]), /home\.ink.*number out of range/);
+  assert(!fs.existsSync(output));
+});
+
+test('pack rejects unpaired surrogate escapes in JSON files and Ink definitions', (t) => {
+  const f = fixture(t);
+  const project = f.project();
+  const output = path.join(f.root, 'rejected.aix');
+  for (const escape of ['\\uD800', '\\uDC00']) {
+    f.write('agent/pages/home.ink', '<script def>{"description":"' + escape + '"}</script><page/>');
+    fails(f.run(['pack', project, '-o', output]), /home\.ink.*surrogate/);
+    assert(!fs.existsSync(output));
+  }
+  f.write('agent/pages/home.ink', '<script def>{"description":"\\uD83D\\uDE00"}</script><page/>');
+  f.write('agent/data.json', '{"\\uD800":true}');
+  fails(f.run(['pack', project, '-O', '-o', output]), /data\.json.*surrogate/);
+  assert(!fs.existsSync(output));
+});
+
 test('package commands reject invalid options and source data without output artifacts', async (t) => {
   const f = fixture(t);
   const project = f.project();

@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/buffer",
+}
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)

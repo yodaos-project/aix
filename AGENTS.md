@@ -1,77 +1,50 @@
 # AGENTS.md
 
-Rust workspace for **AIX**, an executable package format for AI agents. `.aix` artifacts are zip archives carrying app metadata, page schema, and derived AI tool surfaces.
+AIX is an executable package format for AI agents. The Rust reader and MoonBit tools share the same archive and manifest conventions.
 
-## Warehouse layout and naming (read carefully)
+## Workspace layout
 
-The directory name, Cargo package name, and npm package name all differ. Use the **Cargo package name** (`-p`) in every command.
-
-| Directory | Cargo package (`-p`) | Role |
+| Directory | Package | Role |
 |---|---|---|
-| `crates/aix` | `aiui-aix` | Core reader: zip parsing, crypto, page analysis, tool derivation. Supports `no_std + alloc`. |
-| `crates/aix-pack` | `aiui-aix-pack` | In-memory packer/optimizer (no filesystem). Shared by WASM + npm CLI. |
-| `crates/aix-web` | `aiui-aix-web` | WASM + TypeScript surface. npm package `@yodaos-pkg/aix`. |
-| `packages/cli` | — | npm CLI `@yodaos-pkg/aix-cli`. TS shell over the same WASM engine. Install via `npm install -g @yodaos-pkg/aix-cli`. |
-| `docs/` | — | VitePress site (`/spec`, `/cli`, `/packages`, `/play`). |
+| `crates/aix` | `aiui-aix` | Rust reader, crypto, page analysis and tool derivation. Ink depends on this crate. |
+| `modules/engine` | `aix/engine` | MoonBit JS engine for collection, packing, checking, optimization and progressive assets. |
+| `modules/pack` | `aix/pack` | MoonBit Wasm for paths, ZIP, compression, CRC and images. |
+| `modules/web` | `aix/web` | MoonBit JS adapters for the reader and checker. |
+| `packages/web` | `@yodaos-pkg/aix` | Web SDK, JS bindings, shared build scripts and SDK integration tests. |
+| `packages/cli` | `@yodaos-pkg/aix-cli` | npm CLI. Install with `npm install -g @yodaos-pkg/aix-cli`. |
+| `docs` | VitePress | Specification, CLI, packages and Play. |
 
-All three crates are versioned `0.14.0`. Dependencies embed both `path` and `version`, so bump versions across `crates/*/Cargo.toml` together.
-
-## npm CLI (`aix` command)
-
-The `aix` command is installed from the npm package: `npm install -g @yodaos-pkg/aix-cli` (compiled from `packages/cli`, a TypeScript shell over the Rust engine built to a Node.js WASM bundle).
-
-## npm CLI (`packages/cli`)
-
-```bash
-cd packages/cli && npm install && npm run build
-```
-
-- `npm run build` runs `wasm-pack build --target nodejs` (from `crates/aix-web`), bundles `src/bin.ts` into `dist/cli.js`, `src/cli.ts` into `dist/cli-main.js`, and the check Worker into `dist/check-worker.js`, then copies the WASM artifact to `dist/pkg/`.
-- Keep the small bin entry separate from the command bundle: it displays check startup progress before command/UI dependencies load.
-- The WASM wrapper (`dist/pkg/aix_web.js`) resolves `aix_web_bg.wasm` relative to its own `__dirname`, so the two files must stay adjacent — do **not** bundle the wrapper into cli.js (the `require(path.join(__dirname, 'pkg', ...))` in `src/wasm.ts` is intentional).
-- `ignore` is the only runtime dependency (`.aixignore` support); it is external in the esbuild bundle.
-- The npm CLI build prefers `wasm-pack --no-opt` to skip binaryen/wasm-opt downloads, but falls back to the default `wasm-pack build` flow when the local `wasm-pack` version does not support that flag.
+Use the Cargo package name with `-p`. Keep the Rust, MoonBit and npm versions synchronized as described in RELEASING.md.
 
 ## Development commands
 
-```bash
-# Baseline validation (matches CI)
-cargo test -p aiui-aix -p aiui-aix-pack
-cargo check -p aiui-aix-web --target wasm32-unknown-unknown
-cargo check -p aiui-aix-web --no-default-features --target wasm32-unknown-unknown
-cargo clippy --workspace --all-targets -- -D warnings   # CI enforces -D warnings
+Install MoonBit, Node, wasm-pack and the Rust target via `rustup target add wasm32-unknown-unknown`. The MoonBit workspace manifest is `modules/moon.work`.
 
-# no_std check for the core crate (must stay no_std-compatible)
+```bash
+cargo test -p aiui-aix
+cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
 cargo check -p aiui-aix --no-default-features
+cargo clippy --workspace --all-targets -- -D warnings
+(cd modules && moon update && moon test engine web --target js --deny-warn)
+(cd modules && moon test pack pack/checksum pack/jpeg --target wasm --frozen --deny-warn)
+npm ci --prefix packages/web
+npm ci --prefix packages/cli
+npm run test:coverage --prefix packages/cli
+npm run build --prefix packages/web
+(cd packages/web && npx playwright install chromium && npm test)
 ```
 
-- CI runs `cargo test -p aiui-aix -p aiui-aix-pack` on native, plus a wasm check and an npm CLI build job. `aiui-aix-pack` unit tests run in CI.
-- WASM checks require `cargo` with the `wasm32-unknown-unknown` target installed: `rustup target add wasm32-unknown-unknown`.
-- Evaluating a full WASM build requires `wasm-pack`: `cd crates/aix-web && npm install && npm run build` (outputs to `crates/aix-web/dist`).
-- Building the npm CLI requires the same toolchain (rustup + wasm32 target + wasm-pack): `cd packages/cli && npm install && npm run build`. The build script first tries `wasm-pack --no-opt` to avoid binaryen downloads, then falls back automatically when that flag is unsupported by the installed `wasm-pack`.
+## SDK and CLI builds
 
-## Docs site (VitePress)
-
-```bash
-cd docs && npm install && npm run dev
-```
-
-- `docs` scripts **auto-build the aix-web WASM package first** (`npm run build:aix-web`) before starting VitePress. Do not skip that build; `/play` loads the local WASM bundle.
-- Configure GitHub Pages base via env `BASE_PATH` (defaults to `/aix`); CI sets `BASE_PATH=/aix`.
-- The docs site consumes the web package through a `file:` dependency on `crates/aix-web`.
-
-## Web package build / publish gotchas
-
-- `crates/aix-web/scripts/build.js` reads the **version from `Cargo.toml`, not `package.json`**. Clean `dist/`, runs `wasm-pack`, patches import paths, and writes `dist/package.json` + `dist/jsr.json`, then copies the README.
-- **Publish from `crates/aix-web/dist/`, never from the package root.** Do not hand-edit generated `dist/` outputs — rebuild.
-- `aiui-aix-web` defaults to the `tooling` feature; disabling default features removes `aiui-aix-pack` and exports only the reader. Keep reader code in `src/lib.rs` and pack/check/optimize bindings in feature-gated `src/tooling.rs`.
-- The Web SDK build emits both `dist/pkg-reader` (reader only) and the compatible full `dist/pkg`. SDK reads initialize the former; pack/check/optimize lazily initialize the latter. Publish/deploy both directories with JS/WASM pairs adjacent. The npm CLI continues to build only the full Node.js artifact.
-- `docs` and web builds produce gitignored artifacts (`/crates/aix-web/dist`, `/crates/aix-web/pkg`, `/crates/aix-web/node_modules`).
+- Both builds use `packages/web/scripts/build-moonbit.js` and dependencies installed in `packages/web`. The reader ABI is generated in a staging copy under `target/`. Keep Ink's library and features stable.
+- `packages/web/scripts/build.js` reads the version from `crates/aix/Cargo.toml`. Rebuild generated outputs. Publish the Web SDK from `packages/web/dist/` with both `pkg-reader/` and `pkg/` including every lazy JS chunk. Keep paired JS and Wasm assets adjacent.
+- `npm run build --prefix packages/cli` produces the small bin entry, command bundle and check Worker. Keep the small entry separate so progress is visible before loading command dependencies. Keep the dynamic wrapper in `dist/pkg/` next to the Wasm and the `reader/` subdirectory.
+- The docs use a file dependency on `packages/web`. Run `cd docs && npm ci && npm run dev`. Both dev and build must build the Web SDK first for Play. Set `BASE_PATH` to override the default `/aix`.
 
 ## Core crate constraints (`crates/aix`)
 
 - File `src/lib.rs` is `#![no_std]` unless feature `std` is enabled (default). New code must compile with `no-default-features`. Use `alloc` types and the inline `hashbrown`/`std` imports pattern already present — never add `std::` imports at the top level.
-- Features: `std` (default) and `wasm` (adds wasm-bindgen console warnings). `aiui-aix-web` enables `aix` with `wasm`.
+- Features: `std` (default) and `wasm` (adds wasm-bindgen console warnings). The staged reader enables the `wasm` feature.
 - Reader (`AixReader`) pulls zip with `rawzip` + `miniz_oxide`, then **re-verifies CRC + size** per entry. Error strings are asserted in tests — don't loosen them casually.
 
 ### Signature / manifest invariants (do not weaken)
@@ -96,7 +69,7 @@ cd docs && npm install && npm run dev
 
 ## Crate publishing order
 
-Publish `aiui-aix`, then `aiui-aix-pack`, then `aiui-aix-web` using the manual `.github/workflows/publish-crates.yml` workflow with `dry_run: true` first. The npm CLI has its own manual `.github/workflows/publish-npm-cli.yml` workflow (requires `NPM_TOKEN`).
+Publish `aiui-aix` using the manual `.github/workflows/publish-crates.yml` workflow with `dry_run: true` first. The npm CLI has its own manual `.github/workflows/publish-npm-cli.yml` workflow (requires `NPM_TOKEN`).
 
 ## Conventions
 

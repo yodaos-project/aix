@@ -300,14 +300,13 @@ Choose the registry with `AIX_NPM_REGISTRY=npm` (default) or
 ## Development
 
 ```bash
-npm install
+npm ci --prefix ../web
+npm ci
 npm run build
 node dist/cli.js --help
 ```
 
-The build compiles the Rust engine to Node.js WASM and bundles the TypeScript
-CLI. Packing, optimization, and reading logic are shared with the Rust and Web
-surfaces.
+The CLI and Web SDK share the MoonBit engine and the `aiui-aix` reader. Install MoonBit, wasm-pack and the Rust `wasm32-unknown-unknown` target before building.
 
 ## License
 

@@ -1,0 +1,16 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "aix/pack/jpeg"
+
+// Values
+pub fn requantize(Bytes, Int32) -> Bytes raise UsePixelCodec
+
+// Errors
+pub suberror UsePixelCodec {
+  UsePixelCodec
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

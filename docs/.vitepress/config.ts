@@ -22,7 +22,7 @@ const runtimeProcess = globalThis as typeof globalThis & {
 const base = normalizeBasePath(runtimeProcess.process?.env?.BASE_PATH ?? "/aix");
 const docsRoot = new URL("..", import.meta.url).pathname;
 const workspaceRoot = searchForWorkspaceRoot(docsRoot);
-const aixWebRoot = new URL("../../crates/aix-web/", import.meta.url).pathname;
+const aixWebRoot = new URL("../../packages/web/", import.meta.url).pathname;
 
 function queryLanguageBootstrap(basePath: string): string {
   return `(() => {

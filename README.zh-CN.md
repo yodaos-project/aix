@@ -61,8 +61,8 @@ CLI 还支持启动已安装的页面和 Widget、查看设备状态以及优化
 | 接口 | 包 | 用途 |
 | --- | --- | --- |
 | Rust 读取器 | [`aiui-aix`](crates/aix) | 读取包、检查页面与 Tool、校验签名；支持 `no_std + alloc`。 |
-| Rust 打包器 | [`aiui-aix-pack`](crates/aix-pack) | 在内存中构建、优化包。 |
-| Web / TypeScript | [`@yodaos-pkg/aix`](crates/aix-web) | 通过 WASM 读取、打包和检查 `.aix` 文件。 |
+| MoonBit 打包器 | [`aix/engine`](modules) | 在内存中构建、优化包。 |
+| Web / TypeScript | [`@yodaos-pkg/aix`](packages/web) | 通过 WASM 读取、打包和检查 `.aix` 文件。 |
 | CLI | [`@yodaos-pkg/aix-cli`](packages/cli) | 在终端检查、预览、打包、查看和安装。 |
 
 例如，Web 包可以检查浏览器中选取的文件：
@@ -79,15 +79,19 @@ console.log(packageFile.getTools());
 
 ## 开发本仓库
 
-实现位于 `crates/aix`、`crates/aix-pack` 和 `crates/aix-web`；npm CLI 位于 `packages/cli`，文档站位于 `docs`。
+Rust 读取器位于 `crates/aix`。[MoonBit 工作区](modules) 为 `packages/web` 和 `packages/cli` 提供共享工具。文档站位于 `docs`。
 
 ```bash
-cargo test -p aiui-aix -p aiui-aix-pack
+cargo test -p aiui-aix
 cargo check -p aiui-aix --no-default-features
-cargo check -p aiui-aix-web --target wasm32-unknown-unknown
+cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
+npm ci --prefix packages/web
+npm run build --prefix packages/web
+npm ci --prefix packages/cli
+npm run build --prefix packages/cli
 ```
 
-WASM 检查需要 `wasm32-unknown-unknown` target。版本与发布流程见 [RELEASING.zh-CN.md](RELEASING.zh-CN.md)。
+构建 SDK 和 CLI 需要 MoonBit、wasm-pack 和 Node.js 22+。WASM 检查需要 `wasm32-unknown-unknown` target。版本与发布流程见 [RELEASING.zh-CN.md](RELEASING.zh-CN.md)。
 
 ## License
 

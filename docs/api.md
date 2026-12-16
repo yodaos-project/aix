@@ -1182,12 +1182,12 @@ raw WASM output. Standalone methods such as `getTitle()` and
 ## Build the SDK locally {#build-from-source}
 
 ~~~bash
-cd crates/aix-web
+cd packages/web
 npm install
 npm run build
 ~~~
 
-The build writes the distribution to `crates/aix-web/dist`. When self-hosting,
+The build writes the distribution to `packages/web/dist`. When self-hosting,
 serve the complete distribution. The SDK loads `pkg-reader/` to open packages
 and loads `pkg/` on demand for checks, builds, and optimization. See
 [WASM loading](/wasm) for details.

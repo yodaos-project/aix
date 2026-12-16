@@ -1034,9 +1034,9 @@ interface Tool {
 ## SDK をローカルでビルドする {#build-from-source}
 
 ~~~bash
-cd crates/aix-web
+cd packages/web
 npm install
 npm run build
 ~~~
 
-成果物は `crates/aix-web/dist` に出力されます。自分で配信する場合は、成果物のディレクトリ全体を公開してください。パッケージを開くときは `pkg-reader/` を、検査、パッケージ化、最適化を行うときは必要に応じて `pkg/` を読み込みます。[WASM の読み込み（英語）](/wasm?lang=en)も参照してください。
+成果物は `packages/web/dist` に出力されます。自分で配信する場合は、成果物のディレクトリ全体を公開してください。パッケージを開くときは `pkg-reader/` を、検査、パッケージ化、最適化を行うときは必要に応じて `pkg/` を読み込みます。[WASM の読み込み（英語）](/wasm?lang=en)も参照してください。

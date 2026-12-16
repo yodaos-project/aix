@@ -49,7 +49,7 @@ const packageSections = [
       "The `aix` crate defines the AIX format itself. It provides the package reading model, page analysis logic, and the structural semantics that every other tool in the repository builds on.",
     usage:
       "Use it when you need the canonical library surface for reading `.aix` packages, resolving page metadata, or deriving format-native structures in Rust.",
-    command: "cargo test -p aix",
+    command: "cargo test -p aiui-aix",
     meta: [
       { label: "Crate", value: "crates/aix" },
       { label: "Provides", value: "Format definition, package reader, page analysis" },
@@ -74,14 +74,14 @@ const packageSections = [
     kicker: "Web package",
     title: null,
     definition:
-      "The `aix-web` crate makes the same format capabilities available in the browser. It exposes AIX through WASM bindings and supports interactive inspection surfaces such as the Package Lab.",
+      "The Web SDK combines the Rust reader and MoonBit tooling for browsing, checking and packing AIX artifacts in Play.",
     usage:
       "Use it when AIX needs to be explored, demonstrated, or integrated into web-based environments without leaving the format model behind.",
-    command: "cargo check -p aix-web --target wasm32-unknown-unknown",
+    command: "npm run build --prefix packages/web",
     meta: [
-      { label: "Crate", value: "crates/aix-web" },
+      { label: "Package", value: "packages/web" },
       { label: "Provides", value: "WASM bindings, browser inspection, web tooling" },
-      { label: "Depends on", value: "aix plus web bindings" }
+      { label: "Depends on", value: "aiui-aix and MoonBit modules" }
     ]
   }
 ];

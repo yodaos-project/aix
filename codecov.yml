@@ -35,8 +35,6 @@ flags:
   rust:
     paths:
       - crates/aix/src/
-      - crates/aix-pack/src/
-      - crates/aix-web/src/
     carryforward: false
   cli:
     paths:

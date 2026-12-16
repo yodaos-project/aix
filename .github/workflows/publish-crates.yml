@@ -3,16 +3,6 @@ name: Publish Crates
 on:
   workflow_dispatch:
     inputs:
-      crate:
-        description: Crate to publish
-        required: true
-        default: all
-        type: choice
-        options:
-          - aiui-aix
-          - aiui-aix-pack
-          - aiui-aix-web
-          - all
       dry_run:
         description: Run cargo publish --dry-run instead of publishing
         required: true
@@ -41,7 +31,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run baseline tests
-        run: cargo test -p aiui-aix -p aiui-aix-pack
+        run: cargo test -p aiui-aix
 
       - name: Ensure crates.io token is configured
         if: ${{ !inputs.dry_run }}
@@ -53,22 +43,13 @@ jobs:
             exit 1
           fi
 
-      - name: Publish selected crates
+      - name: Publish aiui-aix
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-          SELECTED_CRATE: ${{ inputs.crate }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          for crate in aiui-aix aiui-aix-pack aiui-aix-web; do
-            if [ "$SELECTED_CRATE" != "all" ] && [ "$SELECTED_CRATE" != "$crate" ]; then
-              continue
-            fi
-            if [ "$DRY_RUN" = "true" ]; then
-              cargo publish -p "$crate" --dry-run
-            else
-              cargo publish -p "$crate"
-              if [ "$crate" != "aiui-aix-web" ]; then
-                sleep 30
-              fi
-            fi
-          done
+          if [ "$DRY_RUN" = "true" ]; then
+            cargo publish -p aiui-aix --dry-run
+          else
+            cargo publish -p aiui-aix
+          fi

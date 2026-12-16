@@ -2,11 +2,11 @@
 
 Thanks for contributing to AIX.
 
-AIX is an executable package format for AI agents. This repository centers on a Rust workspace with these package-facing surfaces:
+AIX is an executable package format for AI agents. The Rust reader and MoonBit tooling serve the following packages.
 
 - `crates/aix`: core Rust library
-- `crates/aix-pack`: in-memory Native/WASM packer and optimizer
-- `crates/aix-web`: WASM and TypeScript package
+- `modules`: MoonBit packer, optimizer and checker
+- `packages/web`: WASM and TypeScript package
 - `packages/cli`: npm-published CLI (`@yodaos-pkg/aix-cli`)
 - `docs`: the VitePress documentation site
 
@@ -17,7 +17,8 @@ Make sure your local environment includes:
 - Rust stable
 - the `wasm32-unknown-unknown` target
 - `wasm-pack`
-- Node.js 18+ and npm
+- MoonBit with `moon` on PATH or `MOON_HOME` set
+- Node.js 22+ and npm
 
 Recommended setup:
 
@@ -35,11 +36,15 @@ npm --version
 ```text
 .
 ├── crates/
-│   ├── aix/
-│   ├── aix-pack/
-│   └── aix-web/
+│   └── aix/
+├── modules/
+│   ├── moon.work
+│   ├── engine/
+│   ├── pack/
+│   └── web/
 ├── packages/
-│   └── cli/
+│   ├── cli/
+│   └── web/
 ├── docs/
 ├── .github/workflows/
 ├── Cargo.toml
@@ -49,8 +54,8 @@ npm --version
 The workspace is intentionally split by surface area:
 
 - `aix` owns the package model and analysis logic
-- `aix-pack` owns in-memory packaging, normalization, and resource optimization
-- `aix-web` exposes the same capabilities through WASM and TypeScript
+- [MoonBit modules](modules) implement packaging, checks, codecs and the shared SDK adapters
+- `packages/web` contains the JavaScript bindings, TypeScript SDK, build scripts and browser tests
 - `packages/cli` is the npm-published command-line interface (`@yodaos-pkg/aix-cli`, binary `aix`) — a TypeScript shell over the same engine
 - `docs` is the official site for `Specification`, `Packages`, and `Play`
 
@@ -61,18 +66,24 @@ The workspace is intentionally split by surface area:
 From the repository root:
 
 ```bash
-cargo test -p aiui-aix -p aiui-aix-pack
-cargo check -p aiui-aix-web --target wasm32-unknown-unknown
+cargo test -p aiui-aix
+cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
 ```
 
-This matches the baseline validation performed in CI.
+Run the MoonBit tests from the workspace directory. The engine and adapters target JavaScript. The archive and image codecs target Wasm.
+
+```bash
+cd modules
+moon update
+moon test engine web --target js --deny-warn
+moon test pack pack/checksum pack/jpeg --target wasm --frozen --deny-warn
+```
 
 ### Measure test coverage
 
 CI publishes separate **Rust Coverage** and **npm CLI Build** job summaries on
 pushes and pull requests. Download the `rust-coverage` and `cli-coverage` artifacts
-from the workflow run for HTML, LCOV, and JSON reports. No minimum coverage is
-enforced yet.
+from the workflow run for HTML, LCOV, and JSON reports. Both jobs enforce 98% line coverage.
 
 Pull requests and pushes to `main` also upload the two LCOV reports to
 [Codecov](https://app.codecov.io/gh/yodaos-project/aix), tagged `rust` and `cli`.
@@ -89,14 +100,14 @@ repository in Codecov and install its GitHub App for `yodaos-project/aix`.
 Run Rust coverage from the repository root:
 
 ```bash
-rustup component add llvm-tools-preview
+rustup toolchain install nightly-2026-01-15 --component llvm-tools-preview
 cargo install cargo-llvm-cov --version 0.8.7 --locked
 bash scripts/coverage-rust.sh
 node scripts/coverage-summary.cjs rust coverage/rust/coverage-summary.json
 ```
 
 Open `coverage/rust/html/index.html` for the annotated report. The native tests
-cover all three workspace crates, including the native helpers in `aiui-aix-web`.
+cover the `aiui-aix` crate.
 These metrics do not measure execution inside WASM or doc tests. Inline unit
 tests are included in the source report. Stable Rust reports lines, functions,
 and regions; branch coverage requires a separate nightly configuration.
@@ -104,6 +115,7 @@ and regions; branch coverage requires a separate nightly configuration.
 Run CLI coverage with the Rust/WASM and Node.js toolchains installed:
 
 ```bash
+npm ci --prefix packages/web
 cd packages/cli
 npm ci
 npm run test:coverage
@@ -132,19 +144,19 @@ parity tests continue to run in CI, but do not contribute to these metrics.
 
 ### Build the web package
 
-The npm package in `crates/aix-web` depends on the Rust/WASM build output.
+The SDK compiles MoonBit to JS and linear-memory Wasm with SIMD, and builds a Wasm reader from `aiui-aix`. The first build fetches the MoonBit image library and its dependencies.
 
 ```bash
-cd crates/aix-web
+cd packages/web
 npm install
 npm run build
 ```
 
 What this does:
 
-- builds the WASM artifact with `wasm-pack`
+- builds the reader with `wasm-pack` and tooling with `moon`
 - compiles the TypeScript entrypoint
-- generates publish-ready files under `crates/aix-web/dist`
+- generates publish-ready files under `packages/web/dist`
 
 Important: publishable npm metadata is generated into `dist/package.json`. Do not publish from the package root unless you intentionally know what you are changing.
 
@@ -171,8 +183,8 @@ Typical workflow:
 When changing multiple surfaces, prefer validating them in this order:
 
 1. `crates/aix`
-2. `crates/aix-pack`
-3. `crates/aix-web`
+2. `modules`
+3. `packages/web`
 4. `packages/cli`
 5. `docs`
 
@@ -216,11 +228,11 @@ Common commands:
 
 ```bash
 # Rust validation
-cargo test -p aiui-aix -p aiui-aix-pack
-cargo check -p aiui-aix-web --target wasm32-unknown-unknown
+cargo test -p aiui-aix
+cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
 
 # Web package build
-cd crates/aix-web && npm install && npm run build
+cd packages/web && npm install && npm run build
 
 # npm CLI build and smoke test
 cd packages/cli && npm install && npm run build && node dist/cli.js --help
@@ -251,14 +263,12 @@ Before any release:
 
 The repository already includes a manual GitHub Actions workflow at `.github/workflows/publish-crates.yml`.
 
-It supports `aiui-aix`, `aiui-aix-pack`, `aiui-aix-web`, or `all`, with an optional dry run. Publish the crates in that dependency order and allow the crates.io index to update between dependent packages. The workflow expects `CARGO_REGISTRY_TOKEN` in GitHub Actions secrets for real releases.
+It publishes `aiui-aix` and supports dry runs. The workflow expects `CARGO_REGISTRY_TOKEN` in GitHub Actions secrets for real releases.
 
 Validate locally with:
 
 ```bash
 cargo publish -p aiui-aix --dry-run
-cargo publish -p aiui-aix-pack --dry-run
-cargo publish -p aiui-aix-web --dry-run
 ```
 
 ### Publish the npm CLI package
@@ -279,22 +289,16 @@ The repository also includes a manual GitHub Actions workflow at `.github/workfl
 
 Notes:
 
-- The build runs `wasm-pack build --target nodejs` from `crates/aix-web` and then bundles `src/cli.ts` with esbuild into `dist/cli.js`, copying the WASM artifact to `dist/pkg/`.
-- The WASM wrapper (`dist/pkg/aix_web.js`) resolves `aix_web_bg.wasm` relative to its own `__dirname`, so the two files must stay adjacent — do **not** bundle the wrapper into cli.js (the `require(path.join(__dirname, 'pkg', ...))` in `src/wasm.ts` is intentional).
-- `ignore` is the only runtime dependency (`.aixignore` support); it is external in the esbuild bundle.
-- The npm CLI build prefers `wasm-pack --no-opt` to skip binaryen/wasm-opt downloads, but falls back to the default `wasm-pack build` flow when the local `wasm-pack` version does not support that flag.
-- The published version is generated from `crates/aix-web/Cargo.toml`, not copied from the source `package.json` version field.
-- `npm run build` creates `dist/package.json`, copies the README, and prepares `dist/pkg` for publishing.
-- Publish from `dist/`, not from `crates/aix-web/`.
-- Make sure you are logged in to the correct npm account before publishing.
+- Run `npm ci --prefix packages/web` before building the CLI. Both builds use the same MoonBit compiler and library dependencies.
+- Keep the CLI wrapper, Wasm writer and reader subdirectory together under `dist/pkg/`.
+- The Web SDK build reads its version from `crates/aix/Cargo.toml` and generates npm metadata in `packages/web/dist/`. Publish the Web SDK from that directory.
 
 If a release includes both crates and npm:
 
 1. publish `aiui-aix`
-2. publish `aiui-aix-pack` and `aiui-aix-web`
-3. build and publish `@yodaos-pkg/aix`
-4. build and publish `@yodaos-pkg/aix-cli`
-5. verify the docs site still resolves the released package as expected
+2. build and publish `@yodaos-pkg/aix`
+3. build and publish `@yodaos-pkg/aix-cli`
+4. verify the docs site still resolves the released package as expected
 
 ## Pull Request Guidelines
 
@@ -314,7 +318,7 @@ Good pull requests are easy to review because they explain:
 
 When filing an issue, include as much of the following as possible:
 
-- the package or surface involved (`aix`, `aix-pack`, `aix-web`, `aix-cli`, or `docs`)
+- the package or surface involved (`crates/aix`, `modules`, `packages/web`, `packages/cli`, or `docs`)
 - reproduction steps
 - expected behavior
 - actual behavior

@@ -4,7 +4,7 @@
   "version": "0.9.0",
   "type": "module",
   "scripts": {
-    "build:aix-web": "npm --prefix ../crates/aix-web run build",
+    "build:aix-web": "npm --prefix ../packages/web run build",
     "docs": "npm run build:aix-web && vitepress dev .",
     "dev": "npm run docs",
     "build": "npm run build:aix-web && vitepress build .",
@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@fontsource/klee-one": "^5.3.0",
-    "@yodaos-pkg/aix": "file:../crates/aix-web",
+    "@yodaos-pkg/aix": "file:../packages/web",
     "vite-plugin-top-level-await": "^1.6.0",
     "vite-plugin-wasm": "^3.6.0"
   }

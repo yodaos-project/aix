@@ -3,9 +3,9 @@
 /packages/cli/coverage/
 
 # Node / web build artifacts
-/crates/aix-web/node_modules/
-/crates/aix-web/dist/
-/crates/aix-web/pkg/
+/packages/web/node_modules/
+/packages/web/dist/
+/packages/web/pkg/
 /packages/cli/node_modules/
 /packages/cli/dist/
 /docs/node_modules/
@@ -19,3 +19,7 @@
 # OS files
 .DS_Store
 .trae/specs/
+
+# MoonBit package cache and local build output
+/modules/.mooncakes/
+/modules/_build/

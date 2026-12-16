@@ -89,7 +89,7 @@ blocks, preserving original file locations. TypeScript semantic checks, import
 resolution, and compiler-option validation are currently excluded. No type
 environment is loaded. Checks never emit files or run project code.
 
-The CLI and Web SDK use the same in-memory Rust/WASM check engine. The CLI reads
+The CLI and Web SDK use the same in-memory MoonBit check engine. The CLI reads
 source files and formats diagnostics; the shared checker has no filesystem or
 network access. Web callers use `AIX.checkFromSource(files)` or
 `AIX.checkFromFiles(files)`. Both accept an optional `{ onProgress(event) {} }`
@@ -321,13 +321,13 @@ Choose the registry with `AIX_NPM_REGISTRY=npm` (default) or
 ## Development
 
 ```bash
-npm install
+npm ci --prefix ../web
+npm ci
 npm run build
 node dist/cli.js --help
 ```
 
-The build compiles the Rust engine to Node.js WASM and bundles the TypeScript
-CLI. Packing, optimization, and reading logic are shared with the Web surface.
+The CLI and Web SDK share the MoonBit engine and the `aiui-aix` reader. Install MoonBit, wasm-pack and the Rust `wasm32-unknown-unknown` target before building.
 
 ## License
 
