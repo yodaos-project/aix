@@ -186,6 +186,19 @@ npm install
 npm run dev
 ```
 
+To test Play under the GitHub Pages base path, run these commands from the
+repository root. The docs build also builds the Web SDK. Chromium scans a
+directory, builds a package with progressive audio, and opens it in Inspect
+with and without Web Workers.
+
+```bash
+npm ci --prefix packages/web
+npm ci --prefix docs
+(cd packages/web && npx playwright install chromium)
+BASE_PATH=/aix npm run build --prefix docs
+npm run test:play --prefix docs
+```
+
 ## Development Workflow
 
 Typical workflow:

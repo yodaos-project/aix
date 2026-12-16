@@ -87,7 +87,7 @@ module.exports = function buildMoonBit(dist, target = 'web') {
         : { entryPoints: [input], outfile }),
       bundle: true,
       alias,
-      external: ['./bindings.js', 'aix-reader'],
+      external: ['./bindings.js', 'aix-reader', './pack-wasm.js'],
       platform: browser ? 'browser' : 'node',
       format: browser ? 'esm' : 'cjs',
       target: 'es2022',
@@ -108,6 +108,8 @@ module.exports = function buildMoonBit(dist, target = 'web') {
       fs.writeFileSync(file, source.replaceAll('"aix-reader"', JSON.stringify(reader)));
   }
   if (browser) {
+    // Vite can miss import.meta.url inside the minified MoonBit engine.
+    fs.copyFileSync(path.join(web, 'pack-wasm.js'), path.join(pkg, 'pack-wasm.js'));
     fs.copyFileSync(path.join(web, 'api.d.ts'), path.join(pkg, 'aix_web.d.ts'));
     fs.writeFileSync(
       path.join(pkg, 'sdk.d.ts'),

@@ -43,6 +43,23 @@ module.exports = async function testReaderSplit(page, fixture, dist, cli) {
   assert(!requests.some((name) => name.startsWith('/pkg/') || name.startsWith('/check/')), requests.join('\n'));
   await page.unroute('**/pkg/**');
 
+  // Missing assets can return either a real 404 or a site's HTML fallback.
+  // Neither should reach WebAssembly.compile or poison the initialization cache.
+  const errors = await page.evaluate(async () => {
+    const { default: init } = await import('./pkg/sdk.js');
+    const messages = [];
+    for (const status of [404, 200]) {
+      const html = new Response('<!DOCTYPE html>', {
+        status, headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      });
+      try { await init(html); } catch (error) { messages.push(error.message); }
+    }
+    return messages;
+  });
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /packer Wasm.*HTTP 404/);
+  assert.match(errors[1], /packer Wasm.*HTTP 200, text\/html/);
+
   let toolingFetches = 0;
   await page.route('**/pkg/aix_web_bg.wasm', (route) => ++toolingFetches === 1 ? route.abort() : route.continue());
   const recovered = await page.evaluate(async (bytes) => {

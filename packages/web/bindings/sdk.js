@@ -1,22 +1,16 @@
 import { install, Needed } from './optional.js';
 import reader, { initSync as initReaderSync } from 'aix-reader';
 import { initialize } from './api.js';
+import { loadPacker } from './pack-wasm.js';
 export * from './api.js';
 let ready;
 export default function init(input) {
-  return (ready ??= Promise.all([reader(), load(input)])
+  return (ready ??= Promise.all([reader(), loadPacker(input)])
     .then(([, module]) => initialize(module))
     .catch((error) => {
       ready = undefined;
       throw error;
     }));
-}
-async function load(input) {
-  let data = input?.module_or_path ?? input ?? new URL('./aix_web_bg.wasm', import.meta.url);
-  if (data instanceof WebAssembly.Module) return data;
-  if (typeof data === 'string' || data instanceof URL || data instanceof Request)
-    data = await fetch(data);
-  return WebAssembly.compile(data instanceof Response ? await data.arrayBuffer() : data);
 }
 
 // A synchronous caller must supply both modules if the reader isn't initialized.

@@ -1,7 +1,5 @@
 import { defineConfig } from "vitepress";
 import { searchForWorkspaceRoot } from "vite";
-import wasm from "vite-plugin-wasm";
-import topLevelAwait from "vite-plugin-top-level-await";
 import { apiReferenceLinks } from "./api-reference-links";
 
 function normalizeBasePath(input: string | undefined): string {
@@ -48,7 +46,6 @@ export default defineConfig({
   base,
   markdown: { config: apiReferenceLinks },
   vite: {
-    plugins: [wasm(), topLevelAwait()],
     server: {
       port: 5174,
       fs: {
