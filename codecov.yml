@@ -1,6 +1,6 @@
 codecov:
   notify:
-    after_n_builds: 2
+    after_n_builds: 3
     wait_for_ci: true
 
 comment:
@@ -10,7 +10,7 @@ comment:
   require_base: true
   require_head: true
   hide_project_coverage: false
-  after_n_builds: 2
+  after_n_builds: 3
 
 coverage:
   status:
@@ -22,6 +22,10 @@ coverage:
       cli:
         flags: [cli]
         informational: true
+      moonbit:
+        flags: [moonbit]
+        target: 99%
+        threshold: 0%
     patch:
       default: false
       rust:
@@ -29,6 +33,9 @@ coverage:
         informational: true
       cli:
         flags: [cli]
+        informational: true
+      moonbit:
+        flags: [moonbit]
         informational: true
 
 flags:
@@ -39,4 +46,8 @@ flags:
   cli:
     paths:
       - packages/cli/src/
+    carryforward: false
+  moonbit:
+    paths:
+      - modules/
     carryforward: false

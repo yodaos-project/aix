@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/yodaos-project/aix/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/yodaos-project/aix/actions/workflows/ci.yml?query=branch%3Amain)
 [![Rust coverage](https://img.shields.io/codecov/c/github/yodaos-project/aix/main?flag=rust&label=Rust%20coverage)](https://app.codecov.io/gh/yodaos-project/aix)
+[![MoonBit coverage](https://img.shields.io/codecov/c/github/yodaos-project/aix/main?flag=moonbit&label=MoonBit%20coverage)](https://app.codecov.io/gh/yodaos-project/aix)
 [![CLI coverage](https://img.shields.io/codecov/c/github/yodaos-project/aix/main?flag=cli&label=CLI%20coverage)](https://app.codecov.io/gh/yodaos-project/aix)
 
 **构建、检查并交付带有交互界面的 AI Agent。**
@@ -92,6 +93,8 @@ npm run build --prefix packages/cli
 ```
 
 构建 SDK 和 CLI 需要 MoonBit、wasm-pack 和 Node.js 22+。WASM 检查需要 `wasm32-unknown-unknown` target。版本与发布流程见 [RELEASING.zh-CN.md](RELEASING.zh-CN.md)。
+
+安装上述依赖后，运行 `(cd modules && moon update)` 和 `npm run test:coverage --prefix packages/web` 可生成 MoonBit 覆盖率报告。CI 要求 JS 和 Wasm 目标合并后的 MoonBit 行覆盖率至少达到 99%，报告位于 `coverage/moonbit/`。
 
 ## License
 

@@ -180,6 +180,28 @@ async function exercise(api) {
   return result;
 }
 
+function verify(result) {
+  assert.deepEqual(JSON.parse(result.values), [null, 'raw  // text 4', true, 8, '3', 3]);
+  assert.deepEqual(result.fractions, [1, 1, 2, 1, 1, undefined]);
+  assert.deepEqual(
+    result.changed,
+    [3, 3, 4, 3].map((n) => 'export const value=' + n + ';'),
+  );
+  assert.equal(result.ts, 'export const value:number=3;');
+  assert.match(result.generic, /identity<number>\(7\)/);
+  assert.deepEqual(result.calls, ['AIX027']);
+  assert.deepEqual(result.schemas, [
+    [],
+    [],
+    ['AIX047'],
+    ['AIX047'],
+    [],
+    ['AIX047'],
+    [],
+    ['AIX047'],
+  ]);
+}
+
 module.exports = async function optimized(browser, url, cli) {
   const page = await browser.newPage();
   const requests = [];
@@ -191,25 +213,7 @@ module.exports = async function optimized(browser, url, cli) {
       result,
       await exercise(require(path.join(path.dirname(cli), 'pkg/aix_web.js'))),
     );
-    assert.deepEqual(JSON.parse(result.values), [null, 'raw  // text 4', true, 8, '3', 3]);
-    assert.deepEqual(result.fractions, [1, 1, 2, 1, 1, undefined]);
-    assert.deepEqual(
-      result.changed,
-      [3, 3, 4, 3].map((n) => 'export const value=' + n + ';'),
-    );
-    assert.equal(result.ts, 'export const value:number=3;');
-    assert.match(result.generic, /identity<number>\(7\)/);
-    assert.deepEqual(result.calls, ['AIX027']);
-    assert.deepEqual(result.schemas, [
-      [],
-      [],
-      ['AIX047'],
-      ['AIX047'],
-      [],
-      ['AIX047'],
-      [],
-      ['AIX047'],
-    ]);
+    verify(result);
     assert(!requests.includes('/pkg/aix_web.js'), 'SDK loaded the eager compatibility entry');
     for (const name of ['schema', 'typescript']) {
       assert.equal(requests.filter((p) => p.startsWith('/pkg/' + name + '-')).length, 1);
@@ -220,3 +224,4 @@ module.exports = async function optimized(browser, url, cli) {
     await page.close();
   }
 };
+module.exports.testNode = async api => verify(await exercise(api));

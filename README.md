@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/yodaos-project/aix/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/yodaos-project/aix/actions/workflows/ci.yml?query=branch%3Amain)
 [![Rust coverage](https://img.shields.io/codecov/c/github/yodaos-project/aix/main?flag=rust&label=Rust%20coverage)](https://app.codecov.io/gh/yodaos-project/aix)
+[![MoonBit coverage](https://img.shields.io/codecov/c/github/yodaos-project/aix/main?flag=moonbit&label=MoonBit%20coverage)](https://app.codecov.io/gh/yodaos-project/aix)
 [![CLI coverage](https://img.shields.io/codecov/c/github/yodaos-project/aix/main?flag=cli&label=CLI%20coverage)](https://app.codecov.io/gh/yodaos-project/aix)
 
 **Build, inspect, and deliver AI agents with interactive interfaces.**
@@ -93,7 +94,9 @@ npm run build --prefix packages/cli
 
 Install MoonBit, wasm-pack and Node.js 22+ before building the SDK or CLI. The WASM check needs the `wasm32-unknown-unknown` target. See [RELEASING.md](RELEASING.md) for versioning and publishing.
 
-Coverage commands enforce at least 98% line coverage. Rust measures the native
+MoonBit coverage combines unit tests and SDK integration tests for the JS and Wasm
+targets. CI requires 99% line coverage across the three MoonBit modules.
+Rust and CLI coverage each require 98%. Rust measures the native
 `aiui-aix` tests. CLI coverage includes
 all TypeScript sources, command subprocesses, and the check Worker.
 The CLI also enforces 98% with every line containing an unexecuted branch
@@ -104,10 +107,14 @@ coverage regression behind a higher C8 line percentage.
 rustup toolchain install nightly-2026-01-15 --profile minimal --component llvm-tools-preview --target wasm32-unknown-unknown
 cargo install cargo-llvm-cov --version 0.8.7 --locked
 bash scripts/coverage-rust.sh
-cd packages/cli && npm ci && npm run test:coverage
+(cd modules && moon update)
+npm ci --prefix packages/web
+npm run test:coverage --prefix packages/web
+npm ci --prefix packages/cli
+npm run test:coverage --prefix packages/cli
 ```
 
-HTML, LCOV, and JSON reports are written to `coverage/rust` and `packages/cli/coverage`.
+HTML, LCOV, and JSON reports are written to `coverage/rust`, `coverage/moonbit`, and `packages/cli/coverage`.
 
 ## License
 
