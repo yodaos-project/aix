@@ -127,6 +127,48 @@ function schemaPages(schemas) {
   }
   return files;
 }
+// These run consecutively in the same browser and Worker. An overflow must
+// never seed the successful schema cache with JSON.stringify(Infinity) = null.
+function numericPage(minimum) {
+  return {
+    'app.json': '{"pages":["home"]}',
+    'home.ink': '<script def>{"description":"Home","schema":{"data":{"type":"number",\n"minimum":' +
+      minimum + '}}}</script><page><view/></page>',
+  };
+}
+test('rejects overflowing numbers at the original JSON and Ink positions', {
+  ...numericPage('1e400'),
+  'bad.json': '{"values":["1e400",\n -2E+399]}',
+}, ({diagnostics}) => {
+  assert.deepEqual(diagnostics.map(d => [d.path, d.code, d.line, d.column]), [
+    ['bad.json', 'AIX001', 2, 8],
+    ['home.ink', 'AIX014', 2, 15],
+  ]);
+  for (const d of diagnostics) assert.match(d.message, /number out of range/);
+});
+test('rejects a null limit after checking an overflowing limit', numericPage('null'), hasCode('AIX047'));
+test('accepts large finite limits and numeric strings', {
+  ...numericPage('1e308'),
+  'values.json': '{"str":"1e400","max":1.7976931348623157e308,"small":1e-400}',
+});
+const nodeId = 'https://example.invalid/node';
+const resources = {$defs: {node: {$id: nodeId, $dynamicAnchor: 'node', type: 'string'}}};
+test('resolves 2020-12 dynamic references within the same document', schemaPages({
+  absolute: {...resources, $dynamicRef: nodeId + '#node'},
+  relative: {...resources, $schema: 'https://json-schema.org/draft/2020-12/schema',
+    $id: 'https://example.invalid/root', properties: {value: {$dynamicRef: 'node#node'}}},
+  recursive: {$dynamicAnchor: 'node', properties: {next: {$dynamicRef: '#node'}}},
+  rooted: {$id: nodeId, $dynamicAnchor: 'node', properties: {next: {$dynamicRef: nodeId + '#node'}}},
+  annotation: {examples: [{$dynamicRef: 'https://example.invalid/missing'}]},
+  static: {...resources, $ref: nodeId + '#node'},
+  sibling: {...resources, $ref: '#/$defs/node', $dynamicRef: nodeId + '#missing'},
+  missing: {$dynamicRef: '#missing'},
+  // The previous documents' IDs must not resolve against this unrelated node.
+  unrelated: {$defs: {node: {type: 'number'}}, $dynamicRef: nodeId + '#node'},
+}), ({diagnostics}) => {
+  assert.deepEqual(diagnostics.map(d => [d.path, d.code]),
+    ['missing', 'sibling', 'unrelated'].map(p => [p + '.json', 'AIX047']));
+});
 test('defaults to 2020-12 and checks nested schema keywords', schemaPages({
   defs: {$defs: {entry: {type: 'bogus'}}},
   deps: {dependentRequired: {a: 'b'}},

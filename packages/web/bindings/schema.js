@@ -14,6 +14,35 @@ const drafts = new Map([
   ['https://json-schema.org/draft/2020-12/schema', Ajv2020],
 ]);
 
+// We check schema compilation only, never evaluate instances. A dynamic
+// reference first resolves like $ref. Dynamic scope is applied later, when
+// evaluating an instance. Ajv's runtime keyword only accepts fragments and
+// does not reject missing anchors. Keep it for Ajv's own meta-schemas.
+function checkDynamicReferences(ajv) {
+  const dynamic = ajv.getKeyword('$dynamicRef');
+  const reference = ajv.getKeyword('$ref');
+  ajv.removeKeyword('$dynamicRef').addKeyword({
+    ...dynamic,
+    code(context) {
+      const { it, schema } = context;
+      const { root } = it.schemaEnv;
+      if (root.meta) return dynamic.code(context);
+
+      // Ajv indexes embedded anchors, but does not register root anchors
+      // in its static reference table. The root is already being compiled.
+      const { uriResolver } = it.opts;
+      for (const name of [root.schema.$anchor, root.schema.$dynamicAnchor]) {
+        if (
+          name &&
+          uriResolver.resolve(it.baseId, schema) === uriResolver.resolve(root.baseId, '#' + name)
+        )
+          return;
+      }
+      reference.code(context);
+    },
+  });
+}
+
 // Meta-schema validation checks keyword shapes. For local structural
 // constraints the only extra compilation check is Unicode regexp syntax.
 // Everything outside this subset, including IDs and references, still goes
@@ -61,8 +90,20 @@ function structuralOnly(node) {
 // validators or project objects. Cap both key length and entry count.
 const validators = new Map();
 const valid = new Map();
+
+function finiteValue(_key, value) {
+  if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('number out of range');
+  return value;
+}
+
 export function schema(data) {
-  const key = JSON.stringify(data);
+  // Even callers outside the source parser must not cache Infinity as null.
+  let key;
+  try {
+    key = JSON.stringify(data, finiteValue);
+  } catch (error) {
+    return { path: '', message: error.message };
+  }
   if (valid.has(key)) {
     valid.delete(key);
     valid.set(key, true);
@@ -83,16 +124,23 @@ export function schema(data) {
       addUsedSchema: false,
     });
     if (Validator === Ajv) ajv.addMetaSchema(draft06);
+    if (Validator === Ajv2020) checkDynamicReferences(ajv);
     validators.set(Validator, ajv);
   }
   try {
     if (!ajv.validateSchema(data))
       return { path: ajv.errors[0].instancePath, message: ajv.errorsText() };
-    if (!structuralOnly(data)) ajv.compile(data);
+    if (!structuralOnly(data)) {
+      try {
+        ajv.compile(data);
+      } finally {
+        // Removing only the root leaves aliases for embedded IDs and
+        // anchors that can resolve to unrelated paths in the next project.
+        ajv.removeSchema();
+      }
+    }
   } catch (error) {
     return { path: '', message: error.message };
-  } finally {
-    if (data && typeof data === 'object') ajv.removeSchema(data);
   }
   if (key.length <= 8192) {
     if (valid.size >= 128) valid.delete(valid.keys().next().value);

@@ -137,7 +137,7 @@ fn Check::ink(c : Check, p : String, kind : String) -> Js {
   } else {
     value = parse(body)
     if !value.defined() {
-      let err = c.host.call("jsonError", [js(body)])
+      let err = json_error(c.host, body)
       c.issue(
         p,
         "AIX014",
@@ -679,7 +679,7 @@ pub fn check(host : Js, inputs : Js) -> Js {
     if p.has_suffix(".json") {
       let value = parse(text)
       if !value.defined() {
-        let error = host.call("jsonError", [source])
+        let error = json_error(host, text)
         c.issue(
           p,
           "AIX001",

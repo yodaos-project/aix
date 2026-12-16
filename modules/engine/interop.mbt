@@ -51,7 +51,48 @@ extern "js" fn missing() -> Js = "()=>undefined"
 extern "js" fn stringify(v : Js) -> String = "JSON.stringify"
 
 ///|
-extern "js" fn parse(s : String) -> Js = "s=>{try{return JSON.parse(s)}catch{return undefined}}"
+extern "js" fn parse_native(s : String) -> Js = "s=>{try{return JSON.parse(s)}catch{return undefined}}"
+
+///|
+/// A number can overflow a double only with a positive exponent or
+/// at least 309 integer digits. Skip tokenization for ordinary metadata.
+extern "js" fn may_overflow(s : String) -> Bool =
+  #| s=>/\d[eE]\+?\d|\d{309}/.test(s)
+
+///|
+/// JSON.parse accepts Infinity on overflow. Check the original tokens so
+/// duplicate keys cannot hide it, and skip quoted strings including escapes.
+/// Report the last digit, matching the Rust reader's error position.
+extern "js" fn overflow_offset(s : String) -> Int32 =
+  #| s=>{
+  #|   const tokens=/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  #|   let match;
+  #|   while((match=tokens.exec(s))){
+  #|     if(match[0][0]!=='"'&&!Number.isFinite(Number(match[0])))return tokens.lastIndex-1;
+  #|   }
+  #|   return -1;
+  #| }
+
+///|
+fn parse(s : String) -> Js {
+  let value = parse_native(s)
+  if value.defined() && may_overflow(s) && overflow_offset(s) >= 0 {
+    return missing()
+  }
+  value
+}
+
+///|
+fn json_error(host : Js, text : String) -> Js {
+  let err = host.call("jsonError", [js(text)])
+  if err.defined() {
+    return err
+  }
+  object([
+    ("message", js("number out of range")),
+    ("offset", js(overflow_offset(text))),
+  ])
+}
 
 ///|
 extern "js" fn fail(s : String) -> Unit = "s=>{throw new Error(s)}"

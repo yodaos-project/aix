@@ -85,7 +85,7 @@ fn prepare(host : Js, f : File, opts : Js) -> (File, String, Bool) {
           "Invalid JSON in " +
           f.path +
           ": " +
-          host.call("jsonError", [js(text)]).get("message").str(),
+          json_error(host, text).get("message").str(),
         )
       }
       if opts.get("json").yes() {
@@ -93,6 +93,18 @@ fn prepare(host : Js, f : File, opts : Js) -> (File, String, Bool) {
         if minified.length() < result.length() {
           result = minified
           status = "optimized"
+        }
+      }
+    } else if f.kind == 3 && may_overflow(text) {
+      // Packing and re-optimization can run without a source check. Inspect
+      // only definition blocks, since executable JS can contain Infinity.
+      for block in host.call("blocks", [js(text)]).items() {
+        if block.get("0").str() == "script" &&
+          block.get("1").get("def").defined() &&
+          overflow_offset(block.get("2").str()) >= 0 {
+          fail(
+            "Invalid <script def> JSON in " + f.path + ": number out of range",
+          )
         }
       }
     } else if f.kind == 2 {

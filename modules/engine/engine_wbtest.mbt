@@ -22,6 +22,15 @@ test "JSON optimization preserves integer digits and whitespace inside strings" 
 }
 
 ///|
+test "JSON numbers must stay finite even when a later key overwrites them" {
+  assert_false(parse("1e400").defined())
+  assert_false(parse("{\"n\":-1E+400,\"n\":0}").defined())
+  assert_false(parse("1" + "0".repeat(309)).defined())
+  assert_true(parse("[1e-400,1e308,\"\\\"1e400\"]").defined())
+  assert_true(parse("1" + "0".repeat(309) + "e-2").defined())
+}
+
+///|
 test "Progressive profile identity is independent of object insertion order" {
   assert_eq(
     canonical(parse("{\"z\":[1,2],\"a\":{\"b\":1,\"a\":2}}")),

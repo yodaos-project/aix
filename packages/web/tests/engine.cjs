@@ -87,6 +87,24 @@ async function contract({ images, seed }, api) {
   throws(() => api.pack_aix([app], 'id', undefined, true), /optimize/);
   throws(() => api.prepare_aix_check(null), /array/);
   throws(() => api.pack_aix([app, raw('x.json', '{')], 'id'), /Invalid JSON/);
+  throws(() => api.pack_aix([app, raw('x.json', '[1e400]')], 'id'), /x.json.*number out of range/);
+  const numericPage = (limit) => [
+    raw('app.json', '{"pages":["home"]}'),
+    raw('home.ink', '<script def>{"description":"1e400","schema":{"data":{"type":"number","minimum":' +
+      limit + '}}}</script><page><view/></page>'),
+  ];
+  throws(() => api.pack_aix_from_source(numericPage('-1e400'), 'id'), /home.ink.*number out of range/);
+  const good = api.pack_aix_from_source(numericPage('1e308'), 'id', '*', { json: true });
+  const reader = new api.AixReaderWasm(good.data);
+  try {
+    const metadata = reader.resolve_metadata();
+    assert(metadata.diagnostics.length === 0, 'reader rejected finite page metadata');
+    assert(metadata.pages[0].data_schema.minimum === 1e308, 'page limit lost in reader');
+    assert(metadata.tools[0].function.name === 'home', 'tool lost in reader');
+  } finally {
+    reader.free();
+    good.free();
+  }
   throws(() => api.pack_aix([app, raw('x.ts', 'const a = ;')], 'id'), /x.ts/);
   throws(() => api.pack_aix([app, raw('x.png', encode('bad'))], 'id', '*', {}), /PNG/);
   throws(() => api.pack_aix([app, raw('x.jpg', encode('bad'))], 'id', '*', {}), /JPEG/);
