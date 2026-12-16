@@ -54,15 +54,19 @@ jobs:
         run: npm ci
         working-directory: packages/web
 
-      - name: Build Web SDK
-        run: npm run build
-        working-directory: packages/web
-
-      - name: Build docs
+      - name: Build Web SDK and docs
         run: npm run build
         working-directory: docs
         env:
           BASE_PATH: /aix
+
+      - name: Install Chromium
+        working-directory: packages/web
+        run: npx playwright install --with-deps chromium
+
+      - name: Verify Play before publishing
+        working-directory: docs
+        run: npm run test:play
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

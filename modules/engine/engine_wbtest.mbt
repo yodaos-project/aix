@@ -110,3 +110,44 @@ test "Logical page paths reject reserved or invalid components" {
     assert_false(valid_path(p))
   }
 }
+
+///|
+test "Page locales validate both page and translation fields" {
+  let pages : Map[String, Bool] = { "app.en.json": true }
+  let role = json_role("app.en.json", pages)
+  assert_false(
+    parse("{\"description\" : \"x\", \"description\": \"y\"}", role~).defined(),
+  )
+  assert_false(
+    parse(
+      "{\"widgets\":{\"card\":{\"displayName\":\"a\",\"displayName\":\"b\"}}}",
+      role~,
+    ).defined(),
+  )
+  assert_false(parse("\"\\ud800\\n\"").defined())
+}
+
+///|
+test "Small magnitudes cannot trigger the reader overflow guard" {
+  assert_eq(reader_magnitude("0e500"), 0.0)
+  assert_eq(reader_magnitude("1e-500"), 0.0)
+  assert_eq(reader_magnitude("0.25"), 0.0)
+}
+
+///|
+test "The archive writer rejects reserved entries even if discovery is bypassed" {
+  for name in ["VERSION", "META-INF/aix/manifest.json"] {
+    let entry : File = {
+      path: name,
+      data: b"",
+      name: encode(name),
+      kind: 0,
+      role: 0,
+      minified: None,
+    }
+    let result = attempt(fn() {
+      pack_files(empty(), [entry], object([("id", js("build"))]), list())
+    })
+    assert_true(result.get("error").str().contains(name))
+  }
+}

@@ -134,6 +134,72 @@ jobs:
           cargo check -p aiui-aix --features wasm --target wasm32-unknown-unknown
           cargo check -p aiui-aix --no-default-features
 
+  moonbit-coverage:
+    name: MoonBit Coverage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: packages/web/package-lock.json
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Update MoonBit registry
+        working-directory: modules
+        run: moon update
+
+      - name: Install Web SDK dependencies
+        working-directory: packages/web
+        run: npm ci
+
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+      - name: Test MoonBit modules and SDK bindings with coverage
+        run: npm run test:coverage --prefix packages/web
+
+      - name: Upload MoonBit coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: moonbit-coverage
+          path: coverage/moonbit/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload MoonBit coverage to Codecov
+        if: >-
+          ${{ !cancelled() && hashFiles('coverage/moonbit/lcov.info') != '' &&
+          (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
+        continue-on-error: true
+        uses: codecov/codecov-action@f9fe539f5290016afa014f8ef31597d3a61c2dea # v7
+        with:
+          use_oidc: true
+          files: coverage/moonbit/lcov.info
+          flags: moonbit
+          name: moonbit
+          disable_search: true
+          disable_file_fixes: true
+          fail_ci_if_error: false
+
   npm-cli:
     name: npm CLI Build
     runs-on: ubuntu-latest
@@ -156,6 +222,7 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: |
+            docs/package-lock.json
             packages/cli/package-lock.json
             packages/web/package-lock.json
 
@@ -164,12 +231,9 @@ jobs:
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
-      - name: Test MoonBit modules
+      - name: Update MoonBit registry
         working-directory: modules
-        run: |
-          moon update
-          moon test engine web --target js --deny-warn
-          moon test pack pack/checksum pack/jpeg --target wasm --frozen --deny-warn
+        run: moon update
 
       - name: Install Web SDK dependencies
         working-directory: packages/web
@@ -217,9 +281,13 @@ jobs:
         working-directory: packages/cli
         run: node dist/cli.js --help
 
-      - name: Build Web SDK
-        working-directory: packages/web
-        run: npm run build
+      - name: Build Web SDK and production docs
+        working-directory: docs
+        env:
+          BASE_PATH: /aix
+        run: |
+          npm ci
+          npm run build
 
       - name: Install Chromium
         working-directory: packages/web
@@ -228,3 +296,7 @@ jobs:
       - name: Test browser SDK and CLI parity
         working-directory: packages/web
         run: npm test
+
+      - name: Test Play on the GitHub Pages base path
+        working-directory: docs
+        run: npm run test:play

@@ -81,21 +81,37 @@ moon test pack pack/checksum pack/jpeg --target wasm --frozen --deny-warn
 
 ### Measure test coverage
 
-CI publishes separate **Rust Coverage** and **npm CLI Build** job summaries on
-pushes and pull requests. Download the `rust-coverage` and `cli-coverage` artifacts
-from the workflow run for HTML, LCOV, and JSON reports. Both jobs enforce 98% line coverage.
+CI publishes three coverage reports on pushes and pull requests. Each artifact
+contains HTML, LCOV and JSON reports.
 
-Pull requests and pushes to `main` also upload the two LCOV reports to
-[Codecov](https://app.codecov.io/gh/yodaos-project/aix), tagged `rust` and `cli`.
-Feature-branch pushes keep the local CI reports without duplicate Codecov
-uploads. GitHub OIDC authenticates uploads, so no `CODECOV_TOKEN` secret is
-needed. Only the two reporting jobs have `id-token: write` permission.
+| Job | Artifact | Codecov flag | Minimum line coverage |
+| --- | --- | --- | ---: |
+| Rust Coverage | `rust-coverage` | `rust` | 98% |
+| MoonBit Coverage | `moonbit-coverage` | `moonbit` | 99% |
+| npm CLI Build | `cli-coverage` | `cli` | 98% |
 
-The repository's `codecov.yml` keeps the Rust and CLI project/patch checks
-separate and informational, waits for both uploads, and disables PR comments.
-Codecov upload failures do not fail the test jobs; the GitHub coverage artifacts
-remain available. To enable the dashboard and GitHub Checks, activate the
-repository in Codecov and install its GitHub App for `yodaos-project/aix`.
+Pull requests and pushes to `main` upload the three LCOV reports to
+[Codecov](https://app.codecov.io/gh/yodaos-project/aix) using GitHub OIDC.
+Codecov waits for three uploads and checks each flag separately. The MoonBit
+project check targets 99%. Patch checks are informational. CI enforces the
+line coverage floors independently of the upload service.
+
+Run MoonBit coverage from the repository root with the SDK build prerequisites installed.
+
+```bash
+(cd modules && moon update)
+npm ci --prefix packages/web
+npm run test:coverage --prefix packages/web
+```
+
+The command combines `moon test --enable-coverage` with Node integration tests
+against instrumented JS (engine and web) and Wasm (pack, checksum and JPEG).
+It stages a fresh workspace under `target/moonbit/coverage` so previous runs and
+release bundles stay separate. The LCOV file at `coverage/moonbit/lcov.info`
+must contain every production `.mbt` file exactly once. The 99% check uses the
+combined count of lines with a recorded coverage point and counts zero hits as
+uncovered. Open `coverage/moonbit/html/index.html` to inspect individual coverage
+points. Multiple points can share a line, so the HTML percentage can differ.
 
 Run Rust coverage from the repository root:
 
@@ -168,6 +184,19 @@ The docs site consumes the local web package during development.
 cd docs
 npm install
 npm run dev
+```
+
+To test Play under the GitHub Pages base path, run these commands from the
+repository root. The docs build also builds the Web SDK. Chromium scans a
+directory, builds a package with progressive audio, and opens it in Inspect
+with and without Web Workers.
+
+```bash
+npm ci --prefix packages/web
+npm ci --prefix docs
+(cd packages/web && npx playwright install chromium)
+BASE_PATH=/aix npm run build --prefix docs
+npm run test:play --prefix docs
 ```
 
 ## Development Workflow

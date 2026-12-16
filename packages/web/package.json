@@ -30,6 +30,7 @@
     "build:ts": "tsc",
     "build": "node scripts/build.js",
     "bench:moonbit": "node scripts/benchmark-moonbit.js",
+    "test:coverage": "node scripts/coverage-moonbit.cjs",
     "test": "node scripts/test-check.js && node scripts/test-progressive.js"
   }
 }

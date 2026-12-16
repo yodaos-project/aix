@@ -390,12 +390,9 @@ function media(api) {
   }
 }
 
-module.exports = async (page, cli) => {
-  const api = require(path.join(path.dirname(cli), 'pkg/aix_web.js'));
+async function testNode(api) {
   const args = { images: images(), seed: [...randomBytes(32)] };
   const nodeImages = await contract(args, api);
-  const browserImages = await page.evaluate(contract, args);
-  assert.deepEqual(nodeImages, browserImages, 'Web and CLI codec outputs differ');
   validateImages(nodeImages);
   // Non-aligned scanlines, all supported channel counts and a second
   // re-encode exercise both predictors and their inverses.
@@ -427,7 +424,16 @@ module.exports = async (page, cli) => {
     }
   }
   media(api);
+  return { args, nodeImages };
+}
+
+module.exports = async (page, cli) => {
+  const api = require(path.join(path.dirname(cli), 'pkg/aix_web.js'));
+  const { args, nodeImages } = await testNode(api);
+  const browserImages = await page.evaluate(contract, args);
+  assert.deepEqual(nodeImages, browserImages, 'Web and CLI codec outputs differ');
   console.log(
     'ok - signed manifests, images, schema drafts, components, source errors, media samples and receipts',
   );
 };
+module.exports.testNode = testNode;
