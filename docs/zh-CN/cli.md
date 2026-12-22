@@ -42,6 +42,8 @@ aix pack ./my-agent --optimize
 aix pack ./my-agent -O --opt-level 3
 ```
 
+当图片格式与后缀不符时，`aix check` 会报告警告 `AIX051`。`pack` 和 `optimize` 会在标准错误流中提示，保留原路径，并按实际格式选择图片优化器。例如，名为 `photo.png` 的 JPEG 在启用优化时会使用 JPEG 优化器。
+
 未传 `--engine` 时优先使用 `app.json.engine`，否则使用 `*`。 `.aixignore` 遵循 `.gitignore` 语法；`--log-time` 为日志添加时间戳。
 
 ### `aix check <INPUT_DIR>`

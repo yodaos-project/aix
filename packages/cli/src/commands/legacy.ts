@@ -95,6 +95,12 @@ function createPackLogger(logTime: boolean): PackLogger {
   };
 }
 
+function printWarnings(result: AixPackResult) {
+  for (const warning of result.warnings) {
+    process.stderr.write(`warning: ${warning}\n`);
+  }
+}
+
 export async function cmdPack(args: string[]) {
   const { values, positionals } = parseArgs({
     args,
@@ -204,10 +210,7 @@ export async function cmdPack(args: string[]) {
         : engineApi.pack_aix_from_source(inputFiles, buildId, engine, optimizeArg, agentId);
     }
 
-    for (const warning of result.warnings ?? []) {
-      process.stderr.write(`warning: ${warning}\n`);
-    }
-
+    printWarnings(result);
     writeOutput(result.data, outputPath);
 
     if (!sourceBuilderCtor && !progressPack) {
@@ -279,6 +282,7 @@ export function cmdOptimize(args: string[]) {
     jpeg: true,
   });
 
+  printWarnings(result);
   writeOutput(result.data, outputPath);
   process.stdout.write(
     `Optimized ${inputPath} to ${outputPath} (saved ${formatSize(result.report.saved_bytes)})\n`,

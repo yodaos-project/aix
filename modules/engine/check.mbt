@@ -77,7 +77,13 @@ fn Check::issue(
   }
   let pos = position(text, offset)
   let severity = match code {
-    "AIX006" | "AIX007" | "AIX021" | "AIX022" | "AIX028" | "AIX033" => "warning"
+    "AIX006"
+    | "AIX007"
+    | "AIX021"
+    | "AIX022"
+    | "AIX028"
+    | "AIX033"
+    | "AIX051" => "warning"
     _ => "error"
   }
   c.diagnostics.push(
@@ -665,6 +671,9 @@ pub fn check(host : Js, inputs : Js) -> Js {
   let files = collect(host, inputs, true)
   for f in files {
     let p = f.path
+    if image_info(f) is Some(image) && image.warning(p) is Some(message) {
+      c.issue(p, "AIX051", message)
+    }
     if p == "app.json" {
       app_found = true
     }

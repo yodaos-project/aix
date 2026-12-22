@@ -77,7 +77,15 @@ module.exports = (api) => {
     source.subarray(0, 2),
     Buffer.from('ffdd00040000', 'hex'),
     source.subarray(2),
+    Buffer.of(0), // JPEGs can have trailing data after EOI.
   ]);
+  // A comment containing FF D9 cannot replace the last two bytes of the scan.
+  const truncated = Buffer.concat([
+    source.subarray(0, 2),
+    Buffer.from('fffe0004ffd9', 'hex'),
+    source.subarray(2, -2),
+  ]);
+  assert.throws(() => optimize(truncated), /pixel\.png: Invalid JPEG image/);
   const result = api.pack_aix(
     [
       { path: 'app.json', data: Buffer.from('{"pages":[]}') },

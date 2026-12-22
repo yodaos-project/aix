@@ -190,6 +190,14 @@ Optional JSON and image optimization is off when `optimize` is omitted or
 minifies standalone JavaScript and TypeScript files. TypeScript stays
 TypeScript.
 
+For image files, the `png` and `jpeg` switches apply to the format detected
+from the bytes. For example, a JPEG named `photo.png` keeps its path and
+uses the `jpeg` switch. A mismatch produces a non-blocking `AIX051` warning
+in source checks and a message in `PackResult.warnings`, even with optimization
+off. Recognized formats without an optimizer keep their original bytes.
+If an enabled optimizer encounters an unknown signature or cannot decode an
+image, the error includes the file path.
+
 ## Open an existing package {#aix-from-data-limits}
 
 `AIX.From()` accepts a browser `File` or all the package bytes as a

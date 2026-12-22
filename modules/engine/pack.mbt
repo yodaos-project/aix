@@ -68,11 +68,11 @@ fn prepare(
   f : File,
   opts : Js,
   pages : Map[String, Bool],
+  messages : Array[String],
 ) -> (File, String, Bool) {
   let mut result = f.data
   let mut converted = false
   let mut status = "skipped"
-  let level = opts.get("level").int()
   if f.path.has_prefix(Assets) {
     return (f, status, false)
   }
@@ -123,27 +123,17 @@ fn prepare(
       }
       result = minified
     }
-  } else if (f.kind == 4 && opts.get("png").yes()) ||
-    (f.kind == 5 && opts.get("jpeg").yes()) {
-    let candidate = if f.kind == 4 {
-      host.call("png", [js(f.data), js(level)])
-    } else {
-      host.call("jpeg", [
-        js(f.data),
-        js(
-          match level {
-            1 => 90
-            3 => 75
-            _ => 82
-          },
-        ),
-      ])
+  } else if image_info(f) is Some(image) {
+    if image.warning(f.path) is Some(message) {
+      messages.push(message)
     }
-    if bytes(candidate).length() < result.length() {
-      result = bytes(candidate)
-      status = "optimized"
-    } else {
-      status = "unchanged"
+    if image.optimize(host, f, opts) is Some(candidate) {
+      if candidate.length() < result.length() {
+        result = candidate
+        status = "optimized"
+      } else {
+        status = "unchanged"
+      }
     }
   }
   ({ ..f, data: result, }, status, converted)
@@ -196,6 +186,7 @@ fn pack_files(host : Js, files : Array[File], options : Js, reports : Js) -> Js 
   }
   stage(cb, "resolving_engine")
   let (app, engine) = engine_range(host, files, options.get("engine"))
+  let messages = warnings(app)
   let pages = page_metadata(app, files)
   if agent.present() && !host.call("valid_agent_id", [agent]).yes() {
     fail("Invalid AIX manifest agent_id")
@@ -216,6 +207,7 @@ fn pack_files(host : Js, files : Array[File], options : Js, reports : Js) -> Js 
       f,
       options.get("optimize"),
       pages,
+      messages,
     )
     let size = prepared.data.length()
     let delta = (f.data.length() - size).max(0)
@@ -286,7 +278,7 @@ fn pack_files(host : Js, files : Array[File], options : Js, reports : Js) -> Js 
   object([
     ("data", host.call("archive", [array_js(output)])),
     ("report", report),
-    ("warnings", array_js(warnings(app))),
+    ("warnings", array_js(messages)),
     ("progressiveAssets", reports),
   ])
 }

@@ -5,6 +5,19 @@ function test(name, files, verify = (report) => assert.deepEqual(report.diagnost
 }
 const hasCode = (code) => (report) => assert(report.diagnostics.some((diagnostic) => diagnostic.code === code), JSON.stringify(report));
 
+test('checks SVG mismatches in both directions without decoding matching SVGs', {
+  'a.PNG': '<?xml version="1.0"?>\n<!-- icon --><svg/>',
+  'b.SVG': 'GIF89a',
+  'c.svg': '<svg/>',
+  'd.png': '<svgx/>',
+}, ({ diagnostics }) => {
+  assert.deepEqual(diagnostics.map(d => [d.path, d.code, d.severity]), [
+    ['a.PNG', 'AIX051', 'warning'],
+    ['b.SVG', 'AIX051', 'warning'],
+  ]);
+  assert.match(diagnostics[0].message, /detected SVG/);
+  assert.match(diagnostics[1].message, /detected GIF/);
+});
 test('accepts TypeScript type mismatches without a type environment', {
   'value.ts': 'export const value: number = 1;',
   'main.ts': 'import {value} from "./value"; const text: string = value; console.log(text);',

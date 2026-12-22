@@ -41,7 +41,7 @@ async function contract({ images, seed }, api) {
     try {
       run();
     } catch (e) {
-      if (re.test(String(e))) return;
+      if (typeof re === 'string' ? String(e).includes(re) : re.test(String(e))) return;
       throw e;
     }
     throw new Error('Expected error ' + re);
@@ -200,11 +200,74 @@ async function contract({ images, seed }, api) {
     }
   }
   throws(() => api.pack_aix([app, raw('x.ts', 'const a = ;')], 'id'), /x.ts/);
-  throws(() => api.pack_aix([app, raw('x.png', encode('bad'))], 'id', '*', {}), /PNG/);
-  throws(() => api.pack_aix([app, raw('x.jpg', encode('bad'))], 'id', '*', {}), /JPEG/);
+  // Compare each enabled codec with its correctly named level-2 output.
+  // A skipped codec must preserve the original bytes, even on re-optimization.
+  const photo = raw('icons/photo.PNG', Uint8Array.from(images.jpeg));
+  const icon = raw('icon.JpEg', Uint8Array.from(images.png));
+  const binary = raw('payload.bin', photo.data);
+  const other = raw('other.jpg', 'RIFF\x04\x00\x00\x00WEBP');
+  const mixed = [app, photo, icon, binary, other];
+  const imageWarnings = api.check_aix_from_source(mixed).diagnostics;
+  assert(imageWarnings.length === 3, 'expected one warning per mismatched image');
+  for (const [file, format] of [[photo, 'JPEG'], [icon, 'PNG'], [other, 'WebP']]) {
+    const d = imageWarnings.find((item) => item.path === file.path);
+    assert(d?.code === 'AIX051' && d.severity === 'warning' && d.message.includes(format), file.path);
+  }
+  function verifyMixed(result, png, jpeg) {
+    const reader = new api.AixReaderWasm(result.data);
+    try {
+      assert(result.warnings.length === 3, 'missing or repeated pack warnings');
+      for (const d of imageWarnings) {
+        assert(result.warnings.includes(d.message) && d.message.includes(d.path), d.path);
+      }
+      for (const [file, optimized] of [
+        [photo, jpeg && outputs[1].jpeg],
+        [icon, png && outputs[1].png],
+        [binary, false],
+        [other, false],
+      ]) {
+        const report = result.report.files.find((item) => item.path === file.path);
+        assert(report.status === (optimized ? 'optimized' : 'skipped'), file.path);
+        const expected = optimized || file.data;
+        const bytes = reader.read_file(file.path);
+        assert(bytes.length === expected.length && bytes.every((v, i) => v === expected[i]), file.path);
+      }
+    } finally {
+      reader.free();
+      result.free();
+    }
+  }
+  const original = api.pack_aix_from_source(mixed, 'mixed');
+  const archive = original.data;
+  verifyMixed(original, false, false);
+  for (const [png, jpeg] of [[true, false], [false, true], [true, true], [false, false]]) {
+    const options = { level: 2, png, jpeg };
+    verifyMixed(api.pack_aix_from_source(mixed, 'mixed', '*', options), png, jpeg);
+    verifyMixed(api.optimize_aix(archive, options), png, jpeg);
+  }
+
   const corrupt = Uint8Array.from(images.png);
   corrupt[corrupt.length - 1] ^= 1;
-  throws(() => api.pack_aix([app, raw('x.png', corrupt)], 'id', '*', {}), /PNG/);
+  for (const [file, format] of [
+    [raw('bad/unknown.png', 'bad'), 'PNG'],
+    [raw('bad/empty.jpg', new Uint8Array()), 'JPEG'],
+    [raw('bad/short.png', icon.data.slice(0, 8)), 'PNG'],
+    [raw('bad/crc.png', corrupt), 'PNG'],
+    [raw('bad/crc.jpg', corrupt), 'PNG'],
+    [raw('bad/truncated.png', photo.data.slice(0, -2)), 'JPEG'],
+    [raw('bad/header.jpg', new Uint8Array([255, 216, 255, 217])), 'JPEG'],
+  ]) {
+    const input = [app, files[1], file];
+    const disabled = { [format.toLowerCase()]: false };
+    const unoptimized = api.pack_aix(input, 'bad', '*', disabled);
+    try {
+      const error = file.path + ': Invalid ' + format + ' image';
+      throws(() => api.pack_aix(input, 'bad', '*', {}), error);
+      throws(() => api.optimize_aix(unoptimized.data), error);
+    } finally {
+      unoptimized.free();
+    }
+  }
   throws(
     () =>
       api.pack_aix_from_source_with_progress([app], 'id', null, null, (event) => {
@@ -432,6 +495,33 @@ module.exports = async (page, cli) => {
   const { args, nodeImages } = await testNode(api);
   const browserImages = await page.evaluate(contract, args);
   assert.deepEqual(nodeImages, browserImages, 'Web and CLI codec outputs differ');
+  const result = await page.evaluate(async (jpeg) => {
+    const { AIX } = await import('./index.js');
+    const path = 'icons/photo.png';
+    const files = [
+      { path: 'app.json', data: new TextEncoder().encode('{"pages":[]}') },
+      { path, data: Uint8Array.from(jpeg) },
+    ];
+    const check = await AIX.checkFromSource(files);
+    const optimize = { level: 2, jpeg: true, png: false };
+    const packed = await AIX.packFromSource(files, { optimize, signal: new AbortController().signal });
+    const raw = await AIX.packFromSource(files, { optimize: false });
+    const again = await AIX.optimize(raw.data, optimize);
+    const reader = await AIX.From(packed.data, undefined, true);
+    return {
+      check, warnings: [packed.warnings, raw.warnings, again.warnings],
+      packed: [...reader.readFile(path)],
+      optimized: [...(await AIX.From(again.data)).readFile(path)],
+    };
+  }, args.images.jpeg);
+  assert.equal(result.check.diagnostics.length, 1);
+  const [warning] = result.check.diagnostics;
+  assert.equal(warning.code, 'AIX051');
+  assert.equal(warning.severity, 'warning');
+  assert.match(warning.message, /icons\/photo\.png.*JPEG/);
+  for (const messages of result.warnings) assert.deepEqual(messages, [warning.message]);
+  assert.deepEqual(result.packed, nodeImages[1].jpeg);
+  assert.deepEqual(result.optimized, nodeImages[1].jpeg);
   console.log(
     'ok - signed manifests, images, schema drafts, components, source errors, media samples and receipts',
   );
