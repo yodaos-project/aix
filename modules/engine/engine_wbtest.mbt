@@ -10,7 +10,6 @@ test "Image signatures recognize common formats without decoding them" {
       ("f.tif", b"II\x2a\x00", "TIFF"),
       ("g.tiff", b"MM\x00\x2a", "TIFF"),
       ("h.ico", b"\x00\x00\x01\x00", "ICO"),
-      ("i.svg", b"<?xml version='1.0'?>\n<!-- icon --><svg/>", "SVG"),
     ] {
     let file : File = {
       path,
@@ -25,7 +24,7 @@ test "Image signatures recognize common formats without decoding them" {
     assert_eq(image.warning(path), None)
   }
   for data in [b"", b"\x89PNG", b"\xff\xd8", b"RIFF1234WAVE", b"<svgx/>"] {
-    assert_eq(image_signature(data), None)
+    assert_eq(binary_image_signature(data), None)
   }
 }
 

@@ -26,12 +26,20 @@ fn image_info(f : File) -> Image? {
     }
     _ => return None
   }
-  Some({ expected, detected: image_signature(f.data), })
+  let detected = match binary_image_signature(f.data) {
+    Some(format) => Some(format)
+    // A .svg file with no binary signature needs neither a mismatch
+    // warning nor an optimizer. Avoid decoding every SVG in an icon set.
+    None if expected == "SVG" => return None
+    None if f.data.length() > 0 && svg_header(f.data) => Some("SVG")
+    None => None
+  }
+  Some({ expected, detected, })
 }
 
 ///|
 /// Check just the header. Decoding belongs to the enabled optimizer.
-fn image_signature(data : Bytes) -> String? {
+fn binary_image_signature(data : Bytes) -> String? {
   if data.has_prefix(b"\x89PNG\r\n\x1a\n") {
     Some("PNG")
   } else if data.has_prefix(b"\xff\xd8\xff") {
@@ -49,8 +57,6 @@ fn image_signature(data : Bytes) -> String? {
     Some("TIFF")
   } else if data.has_prefix(b"\x00\x00\x01\x00") {
     Some("ICO")
-  } else if data.length() > 0 && svg_header(data) {
-    Some("SVG")
   } else {
     None
   }

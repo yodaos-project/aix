@@ -96,7 +96,7 @@ function createPackLogger(logTime: boolean): PackLogger {
 }
 
 function printWarnings(result: AixPackResult) {
-  for (const warning of result.warnings ?? []) {
+  for (const warning of result.warnings) {
     process.stderr.write(`warning: ${warning}\n`);
   }
 }
