@@ -45,20 +45,22 @@ export function writer(module) {
       },
     },
   });
-  function image(bytes, jpeg, level) {
-    if (bytes.length > 0x7fffffff) throw new Error('Image is too large');
+  function image(bytes, jpeg, level, path) {
     input = payload = bytes;
     try {
+      if (bytes.length > 0x7fffffff) throw new Error('Image is too large');
       if (wasm.aix_mbt_image(bytes.length, jpeg, level) !== 0)
         throw new Error('Invalid ' + (jpeg ? 'JPEG' : 'PNG') + ' image');
       return payload;
+    } catch (error) {
+      throw new Error('Failed to optimize ' + path + ': ' + error.message, { cause: error });
     } finally {
       input = payload = undefined;
     }
   }
   return {
-    png: (data, level) => image(data, 0, level),
-    jpeg: (data, quality) => image(data, 1, quality),
+    png: (data, level, path) => image(data, 0, level, path),
+    jpeg: (data, quality, path) => image(data, 1, quality, path),
     classify(bytes, source) {
       name = bytes;
       const offset = wasm.aix_mbt_path(bytes.length, +source);

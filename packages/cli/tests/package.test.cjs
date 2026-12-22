@@ -58,6 +58,33 @@ test('pack uses its default output and prints warnings without failing', (t) => 
   assert(fs.existsSync(path.join(f.root, 'bundle.aix')));
 });
 
+test('check, pack and optimize warn about mislabeled images and preserve unsupported formats', (t) => {
+  const f = fixture(t);
+  const project = f.project({ pages: [] });
+  const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64');
+  f.write('agent/icons/pixel.png', gif);
+  f.write('agent/icons/ignored.jpg', gif);
+  f.write('agent/.aixignore', 'icons/ignored.jpg\n');
+  const check = JSON.parse(succeeds(f.run(['check', project, '--format', 'json'])));
+  assert.equal(check.diagnostics.length, 1);
+  const [warning] = check.diagnostics;
+  assert.equal(warning.code, 'AIX051');
+  assert.equal(warning.severity, 'warning');
+  assert.equal(warning.path, 'icons/pixel.png');
+  assert.match(warning.message, /icons\/pixel\.png.*GIF/);
+  for (const args of [['pack', project, '-O'], ['optimize', 'pack.aix']]) {
+    const output = args[0] + '.aix';
+    const result = f.run([...args, '-o', output]);
+    succeeds(result);
+    assert.equal(result.stderr.trim(), 'warning: ' + warning.message);
+    const pkg = reader(path.join(f.root, output));
+    t.after(() => pkg.free());
+    assert.deepEqual(Buffer.from(pkg.read_file(warning.path)), gif);
+  }
+  f.write('agent/icons/broken.jpg', Buffer.from([255, 216, 255, 217]));
+  fails(f.run(['pack', project, '-O']), /icons\/broken\.jpg.*Invalid JPEG image/);
+});
+
 test('pack rejects an overflowing Page limit before writing an unreadable package', (t) => {
   const f = fixture(t);
   const project = f.project();

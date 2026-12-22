@@ -157,6 +157,8 @@ downloadPackage(result.data, 'my-agent.aix');
 
 省略 `optimize` 或设为 `false` 时，JSON 和图片的可选优化关闭。打包仍会校验 JSON、将支持的文本转为 UTF-8，并压缩独立的 JavaScript 和 TypeScript 文件。TypeScript 文件仍是 TypeScript。
 
+图片的 `png` 和 `jpeg` 开关按文件内容识别出的格式生效。例如，名为 `photo.png` 的 JPEG 保留原路径，受 `jpeg` 开关控制。格式与后缀不符时，源码检查会给出非阻断警告 `AIX051`，打包结果的 `warnings` 也会包含提示，关闭优化时仍会提示。已识别但没有对应优化器的图片保留原始字节。启用的优化器遇到未知文件签名或解码失败时，错误会包含文件路径。
+
 <div id="_3-读取一个已有的-aix-文件"></div>
 
 ## 打开已有的包 {#aix-from-data-limits}

@@ -47,6 +47,11 @@ aix pack ./my-agent --optimize
 aix pack ./my-agent -O --opt-level 3
 ```
 
+If an image's signature disagrees with its extension, `aix check` reports
+warning `AIX051`. Both `pack` and `optimize` warn on stderr, preserve the
+path, and use the detected format for image optimization. For example, a JPEG
+named `photo.png` goes through the JPEG optimizer when optimization is enabled.
+
 Without `--engine`, the range comes from `app.json.engine`, then `*`.
 `.aixignore` uses `.gitignore` syntax. `--log-time` timestamps pack logs.
 

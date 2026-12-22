@@ -1,4 +1,35 @@
 ///|
+test "Image signatures recognize common formats without decoding them" {
+  for
+    (path, header, format) in [
+      ("a.GIF", b"GIF87a", "GIF"),
+      ("b.gif", b"GIF89a", "GIF"),
+      ("c.webp", b"RIFF\x00\x00\x00\x00WEBP", "WebP"),
+      ("d.bmp", b"BM", "BMP"),
+      ("e.avif", b"\x00\x00\x00\x20ftypavif", "AVIF"),
+      ("f.tif", b"II\x2a\x00", "TIFF"),
+      ("g.tiff", b"MM\x00\x2a", "TIFF"),
+      ("h.ico", b"\x00\x00\x01\x00", "ICO"),
+      ("i.svg", b"<?xml version='1.0'?>\n<!-- icon --><svg/>", "SVG"),
+    ] {
+    let file : File = {
+      path,
+      data: header,
+      name: encode(path),
+      kind: 0,
+      role: 0,
+      minified: None,
+    }
+    let image = image_info(file).unwrap()
+    assert_eq(image.detected, Some(format))
+    assert_eq(image.warning(path), None)
+  }
+  for data in [b"", b"\x89PNG", b"\xff\xd8", b"RIFF1234WAVE", b"<svgx/>"] {
+    assert_eq(image_signature(data), None)
+  }
+}
+
+///|
 test "Manifest path ordering uses unsigned UTF-8 lexicographic order" {
   fn fixture(path : String) -> File {
     { path, data: b"", name: encode(path), kind: 0, role: 0, minified: None, }
