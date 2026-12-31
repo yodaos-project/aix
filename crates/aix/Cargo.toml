@@ -1,6 +1,6 @@
 [package]
 name = "aiui-aix"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Core Rust library for reading and analyzing AIX packages for AI agents"
 license = "MIT"
